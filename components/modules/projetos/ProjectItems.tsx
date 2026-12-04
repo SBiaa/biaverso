@@ -6,6 +6,7 @@ import { CalendarDays, ChevronRight, FileText, ListTodo, Plus, Table2 } from "lu
 import { AttentionBadge, Button, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { cn, formatDateBR, toDateInputValue, todayInputValue } from "@/lib/utils";
+import { getClientColor } from "@/lib/client-visuals";
 import {
   contentStatusLabels,
   postTypeLabels,
@@ -90,6 +91,12 @@ export function ProjectItems({
   const router = useRouter();
   const [view, setView] = useState<View>("tabela");
   const [filter, setFilter] = useState<Filter>("tudo");
+  // Na visão do negócio inteiro os itens de todas as clientes se misturam:
+  // cada linha diz de quem é, e dá para ver uma clienta só. Dentro de um
+  // projeto o cliente já é um só, então coluna e filtro somem.
+  const showClient = projectId === undefined;
+  const [clientFilter, setClientFilter] = useState<string | null>(null);
+  const clientById = useMemo(() => new Map(clients.map((c) => [c.id, c])), [clients]);
   const [creating, setCreating] = useState<{
     kind: "post" | "task";
     date: string | null;
@@ -116,6 +123,7 @@ export function ProjectItems({
       finishedOn: dayOf(t.completedAt),
       done: (doneTaskStatuses as string[]).includes(t.status),
       missed: t.status === "PRAZO_PERDIDO",
+      clientId: t.clientId,
       steps:
         t.subtasks.length > 0
           ? { done: t.subtasks.filter((s) => s.done).length, total: t.subtasks.length }
@@ -133,6 +141,7 @@ export function ProjectItems({
       finishedOn: dayOf(p.completedAt),
       done: (donePostStatuses as string[]).includes(p.status),
       missed: p.status === "PRAZO_PERDIDO",
+      clientId: p.clientId,
     }));
     return [...fromTasks, ...fromPosts];
   }, [posts, tasks]);
@@ -144,13 +153,24 @@ export function ProjectItems({
     byKey: Record<string, ItemEdit>;
   }>({ base: items, byKey: {} });
   const liveEdits = edits.base === items ? edits.byKey : null;
-  const shownItems = useMemo(
-    () =>
-      liveEdits
-        ? items.map((i) => (liveEdits[i.key] ? { ...i, ...liveEdits[i.key] } : i))
-        : items,
-    [items, liveEdits],
-  );
+  const shownItems = useMemo(() => {
+    const edited = liveEdits
+      ? items.map((i) => (liveEdits[i.key] ? { ...i, ...liveEdits[i.key] } : i))
+      : items;
+    return clientFilter === null
+      ? edited
+      : edited.filter((i) => (i.clientId ?? INTERNAL_CLIENT) === clientFilter);
+  }, [items, liveEdits, clientFilter]);
+
+  // Só as clientas que têm algo na lista, mais "Interno" se houver item interno.
+  const clientChoices = useMemo(() => {
+    if (!showClient) return [];
+    const ids = new Set(items.map((i) => i.clientId ?? INTERNAL_CLIENT));
+    const named = clients.filter((c) => ids.has(c.id));
+    return ids.has(INTERNAL_CLIENT)
+      ? [...named, { id: INTERNAL_CLIENT, name: "Interno" }]
+      : named;
+  }, [showClient, items, clients]);
 
   const initialMonth = useMemo(
     () => pickInitialMonth(today, startDate, endDate, items),
@@ -305,6 +325,7 @@ export function ProjectItems({
             )}
           </span>
         </td>
+        {showClient && <ClientCell client={item.clientId ? clientById.get(item.clientId) : null} />}
         <td className="whitespace-nowrap py-2 pr-3 align-top text-text-secondary">
           {item.typeLabel}
         </td>
@@ -366,6 +387,23 @@ export function ProjectItems({
               </button>
             ))}
           </div>
+          {clientChoices.length > 1 && (
+            <select
+              value={clientFilter ?? "__todos"}
+              onChange={(e) =>
+                setClientFilter(e.target.value === "__todos" ? null : e.target.value)
+              }
+              aria-label="Filtrar por cliente"
+              className="rounded-full border border-border bg-transparent px-3 py-1 text-xs font-medium text-text-secondary"
+            >
+              <option value="__todos">Todos os clientes</option>
+              {clientChoices.map((c) => (
+                <option key={c.id || "interno"} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          )}
           <p className="flex items-center gap-x-3 text-xs text-text-secondary">
             <span>
               {doneCount} {doneCount === 1 ? "concluído" : "concluídos"} · {openCount}{" "}
@@ -445,6 +483,11 @@ export function ProjectItems({
                   <th scope="col" className="pb-2 pr-3 font-medium">
                     Título
                   </th>
+                  {showClient && (
+                    <th scope="col" className="pb-2 pr-3 font-medium">
+                      Cliente
+                    </th>
+                  )}
                   <th scope="col" className="pb-2 pr-3 font-medium">
                     Tipo
                   </th>
@@ -464,13 +507,25 @@ export function ProjectItems({
                 tone="late"
                 items={sections.recentLate}
                 renderRow={renderRow}
+                columns={showClient ? 6 : 5}
               />
-              <ItemSection label="Próximos" items={sections.upcoming} renderRow={renderRow} />
-              <ItemSection label="Sem data" items={sections.noDate} renderRow={renderRow} />
+              <ItemSection
+                label="Próximos"
+                items={sections.upcoming}
+                renderRow={renderRow}
+                columns={showClient ? 6 : 5}
+              />
+              <ItemSection
+                label="Sem data"
+                items={sections.noDate}
+                renderRow={renderRow}
+                columns={showClient ? 6 : 5}
+              />
               <ItemSection
                 label={`Atrasados há mais de ${OLD_LATE_DAYS} dias`}
                 items={sections.oldLate}
                 renderRow={renderRow}
+                columns={showClient ? 6 : 5}
                 collapsed={!showOldLate}
                 onToggle={() => setShowOldLate((v) => !v)}
               />
@@ -478,6 +533,7 @@ export function ProjectItems({
                 label="Concluídos"
                 items={sections.done}
                 renderRow={renderRow}
+                columns={showClient ? 6 : 5}
                 collapsed={!showDone}
                 onToggle={() => setShowDone((v) => !v)}
               />
@@ -543,7 +599,9 @@ function ItemSection({
   tone,
   collapsed = false,
   onToggle,
+  columns,
 }: {
+  columns: number;
   label: string;
   items: ProjectItem[];
   renderRow: (item: ProjectItem) => React.ReactNode;
@@ -564,7 +622,7 @@ function ItemSection({
       <tr>
         <th
           scope="colgroup"
-          colSpan={5}
+          colSpan={columns}
           className={cn(
             "pb-1.5 pt-4 text-left text-xs font-semibold",
             tone === "late" ? "text-danger" : "text-text-secondary",
@@ -711,5 +769,25 @@ function DateCell({
     >
       {value ? formatDateBR(new Date(value)) : emptyLabel}
     </button>
+  );
+}
+
+/** Bolinha na cor da clienta + nome; "Interno" quando o item é do próprio negócio. */
+function ClientCell({ client }: { client: ClientOption | null | undefined }) {
+  return (
+    <td className="whitespace-nowrap py-2 pr-3 align-top">
+      {client ? (
+        <span className="flex items-center gap-1.5 text-text-primary">
+          <span
+            aria-hidden
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: getClientColor({ name: client.name, color: client.color ?? null }) }}
+          />
+          {client.name}
+        </span>
+      ) : (
+        <span className="text-text-secondary">Interno</span>
+      )}
+    </td>
   );
 }

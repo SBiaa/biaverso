@@ -34,6 +34,8 @@ export type ProjectItem = {
   done: boolean;
   /** Estado "prazo perdido": fora da conta de atrasados, contado à parte. */
   missed?: boolean;
+  /** Cliente do item (null = interno do negócio); ausente onde não importa. */
+  clientId?: string | null;
   /** Passos da tarefa (feitos/total); ausente em post e quando não há passos. */
   steps?: { done: number; total: number };
   /** Dados extras para o resumo (modal) do calendário geral. */

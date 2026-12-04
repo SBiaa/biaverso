@@ -46,6 +46,19 @@ export const POST = route(async (request: Request) => {
 
   if (clientId) await linkClientToBusiness(clientId, businessId);
 
+  // Cronograma importado sem projeto sumia da tela do projeto da cliente: ficava
+  // só "dela", solto. Se ela tem um único projeto em andamento neste negócio, é
+  // dele; com dois ou mais não dá para adivinhar, e continua sem projeto.
+  let targetProjectId = projectId ?? null;
+  if (!targetProjectId && clientId) {
+    const active = await prisma.project.findMany({
+      where: { businessId, clientId, status: "EM_ANDAMENTO" },
+      select: { id: true },
+      take: 2,
+    });
+    if (active.length === 1) targetProjectId = active[0].id;
+  }
+
   let created = 0;
   let updated = 0;
 
@@ -69,7 +82,7 @@ export const POST = route(async (request: Request) => {
       storySupport: post.story_apoio,
       businessId,
       clientId: clientId ?? null,
-      projectId: projectId ?? null,
+      projectId: targetProjectId,
       externalSource: EXTERNAL_SOURCE,
       externalId: post.id,
     };

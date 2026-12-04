@@ -37,7 +37,13 @@ const networkOptions = Object.keys(socialNetworkLabels);
 const statusOptions = Object.keys(contentStatusLabels);
 
 /** `linked` = já tem vínculo com o negócio da tela; os demais vêm de outros negócios. */
-export type ClientOption = { id: string; name: string; linked: boolean };
+export type ClientOption = {
+  id: string;
+  name: string;
+  linked: boolean;
+  /** Cor escolhida da clienta (nula = automática pelo nome). Só quem mostra o cliente na lista precisa. */
+  color?: string | null;
+};
 export type ProjectOption = { id: string; name: string; clientId: string | null; createdAt: string };
 
 export type PostRecord = {

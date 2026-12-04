@@ -166,6 +166,7 @@ async function loadSharedData(id: string) {
       select: {
         id: true,
         name: true,
+        color: true,
         businessLinks: { where: { businessId: id }, select: { id: true } },
       },
     }),
@@ -180,6 +181,7 @@ async function loadSharedData(id: string) {
     clients: allClients.map((c) => ({
       id: c.id,
       name: c.name,
+      color: c.color,
       linked: c.businessLinks.length > 0,
     })),
     projectOptions: projects.map((p) => ({
