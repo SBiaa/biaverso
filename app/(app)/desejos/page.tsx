@@ -100,7 +100,8 @@ export default async function DesejosPage({
         {desejados.length > 0 && (
           <WishlistBudget
             items={desejados}
-            balance={plano.balance}
+            // O que já tem destino no orçamento não está livre para desejos.
+            balance={plano.projectedLeftoverReceivedOnly}
             month={mes}
             year={ano}
             totalDesejado={totalDesejado}

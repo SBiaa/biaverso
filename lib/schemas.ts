@@ -226,6 +226,40 @@ export const transactionSchema = z.object({
   received: z.boolean().default(true),
 });
 
+/** Linha do orçamento de um mês. */
+export const budgetItemSchema = z.object({
+  month: monthNumber,
+  year: yearNumber,
+  name: text,
+  planned: money,
+  category: z.enum(E.TransactionCategory).default("OUTRO"),
+  businessId: optionalId,
+  notes: optionalText,
+});
+
+/** Edição de uma linha: só o que mudou. Mês e ano não mudam. */
+export const budgetItemPatchSchema = z.object({
+  name: text.optional(),
+  planned: money.optional(),
+  category: z.enum(E.TransactionCategory).optional(),
+  businessId: optionalId,
+  notes: optionalTextPatch,
+});
+
+/** Copia as linhas do mês anterior que ainda não existem neste. */
+export const budgetCopySchema = z.object({
+  month: monthNumber,
+  year: yearNumber,
+});
+
+/** Gasto lançado a partir de uma linha do orçamento. */
+export const budgetSpendSchema = z.object({
+  amount: money.positive(),
+  date: dateOnly,
+  name: optionalText,
+  payMethod: z.enum(E.PayMethod).nullish(),
+});
+
 /** Marcar que a entrada caiu na conta (ou desmarcar). */
 export const transactionReceivedSchema = z.object({ received: z.boolean() });
 

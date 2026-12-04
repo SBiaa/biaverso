@@ -651,10 +651,16 @@ model Transaction {
   // com o "marcar como paga"), para desmarcar conseguir desfazer o lançamento.
   paidInvoice CreditCardInvoice?
 
+  /// Gasto lançado a partir de uma linha do orçamento do mês. Conta dentro
+  /// daquela linha (e não de novo em "outras saídas").
+  budgetItemId String?
+  budgetItem   BudgetItem? @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+
   @@index([date])
   @@index([type, date])
   @@index([businessId])
   @@index([type, received])
+  @@index([budgetItemId])
 }
 
 enum TransactionType {
@@ -682,6 +688,10 @@ enum TransactionCategory {
   CUSTO_OPERACIONAL
   CARTAO_CREDITO
   BELEZA
+  TRANSPORTE
+  IMPOSTO
+  PRESENTES
+  PAGAMENTO_DIVIDA
   OUTRO
 }
 
@@ -839,6 +849,27 @@ model FinancialRecord {
   updatedAt    DateTime            @updatedAt
 }
 
+/// Uma linha do orçamento de um mês: quanto se separou para uma coisa que não
+/// tem vencimento fixo (mercado, gasto pessoal, presentes, pagar uma dívida).
+/// O gasto real vem das transações ligadas a ela; o que ainda não foi gasto
+/// continua reservado no planejamento do mês.
+model BudgetItem {
+  id           String              @id @default(cuid())
+  month        Int
+  year         Int
+  name         String
+  planned      Float
+  category     TransactionCategory @default(OUTRO)
+  notes        String?
+  createdAt    DateTime            @default(now())
+  businessId   String?
+  business     Business?           @relation(fields: [businessId], references: [id], onDelete: SetNull)
+  transactions Transaction[]
+
+  @@index([year, month])
+  @@index([businessId])
+}
+
 enum FinancialRecordType {
   DIVIDA
   INVESTIMENTO
@@ -871,6 +902,7 @@ model Business {
   transactions        Transaction[]
   creditCardEntries   CreditCardEntry[]
   creditCardPurchases CreditCardPurchase[]
+  budgetItems         BudgetItem[]
   ideas               Idea[]
   contentPosts        ContentPost[]
   productionTasks     ProductionTask[]

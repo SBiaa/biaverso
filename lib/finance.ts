@@ -407,6 +407,26 @@ export type PlanFixedBill = {
   status: string;
 };
 
+export type PlanBudgetSpend = {
+  id: string;
+  name: string;
+  amount: number;
+  date: string;
+};
+
+export type PlanBudgetItem = {
+  id: string;
+  name: string;
+  planned: number;
+  category: string;
+  notes: string | null;
+  business: { id: string; name: string; color: string } | null;
+  spends: PlanBudgetSpend[];
+  spent: number;
+  /** O que ainda está separado: planejado menos gasto, nunca negativo. */
+  remaining: number;
+};
+
 export type MonthPlan = {
   month: number;
   year: number;
@@ -425,8 +445,18 @@ export type MonthPlan = {
   fixedBills: PlanFixedBill[];
   fixedBillsTotal: number;
   invoice: Invoice;
+  /** Orçamento do mês: dinheiro separado para gastos sem vencimento fixo. */
+  budget: PlanBudgetItem[];
+  budgetPlannedTotal: number;
+  budgetSpentTotal: number;
+  /** Separado e ainda não gasto — já tem destino, então não é sobra. */
+  budgetRemainingTotal: number;
   expenseTotal: number;
   balance: number;
+  /** O que sobra no fim do mês se o previsto cair e o orçamento for cumprido. */
+  projectedLeftover: number;
+  /** A mesma sobra contando só o dinheiro que já caiu. */
+  projectedLeftoverReceivedOnly: number;
 };
 
 /**
@@ -450,9 +480,12 @@ export async function getMonthPlan(
     { month: today.getUTCMonth() + 1, year: today.getUTCFullYear() },
   );
 
-  const [invoice, transactions, logs] = await Promise.all([
-    // Já garante os FixedBillLog do mês, inclusive de mês futuro.
-    getInvoice(month, year),
+  // Antes das outras leituras, e não junto: getInvoice é quem cria os
+  // FixedBillLog do mês. Em paralelo, a busca dos logs logo abaixo rodava antes
+  // de eles existirem e o mês aberto pela primeira vez vinha sem contas fixas.
+  const invoice = await getInvoice(month, year);
+
+  const [transactions, logs, budgetItems] = await Promise.all([
     prisma.transaction.findMany({
       where: { date: { gte: start, lt: end } },
       include: { business: true },
@@ -462,6 +495,14 @@ export async function getMonthPlan(
       where: { month, year, fixedBill: { active: true } },
       include: { fixedBill: true },
       orderBy: { dueDate: "asc" },
+    }),
+    prisma.budgetItem.findMany({
+      where: { month, year },
+      include: {
+        business: true,
+        transactions: { where: { type: "SAIDA" }, orderBy: { date: "asc" } },
+      },
+      orderBy: { createdAt: "asc" },
     }),
   ]);
 
@@ -480,9 +521,37 @@ export async function getMonthPlan(
   const incomes = transactions
     .filter((t) => t.type === "ENTRADA")
     .map(toPlanTransaction);
+  // Gasto lançado numa linha do orçamento conta dentro dela, não aqui.
   const expenses = transactions
-    .filter((t) => t.type === "SAIDA" && t.category !== "CARTAO_CREDITO")
+    .filter(
+      (t) =>
+        t.type === "SAIDA" &&
+        t.category !== "CARTAO_CREDITO" &&
+        t.budgetItemId === null,
+    )
     .map(toPlanTransaction);
+
+  const budget: PlanBudgetItem[] = budgetItems.map((item) => {
+    const spent = item.transactions.reduce((acc, t) => acc + t.amount, 0);
+    return {
+      id: item.id,
+      name: item.name,
+      planned: item.planned,
+      category: item.category,
+      notes: item.notes,
+      business: item.business
+        ? { id: item.business.id, name: item.business.name, color: item.business.color }
+        : null,
+      spends: item.transactions.map((t) => ({
+        id: t.id,
+        name: t.name,
+        amount: t.amount,
+        date: t.date.toISOString(),
+      })),
+      spent,
+      remaining: Math.max(item.planned - spent, 0),
+    };
+  });
 
   const fixedBills: PlanFixedBill[] = logs.map((log) => ({
     logId: log.id,
@@ -514,8 +583,15 @@ export async function getMonthPlan(
   const expenseTransactionsTotal = total(expenses);
   const fixedBillsTotal = total(fixedBills);
   // Do cartão entra só `entriesTotal`: as assinaturas já vieram em fixedBills.
+  const budgetPlannedTotal = budget.reduce((acc, i) => acc + i.planned, 0);
+  const budgetSpentTotal = budget.reduce((acc, i) => acc + i.spent, 0);
+  const budgetRemainingTotal = budget.reduce((acc, i) => acc + i.remaining, 0);
   const expenseTotal =
-    fixedBillsTotal + expenseTransactionsTotal + invoice.entriesTotal;
+    fixedBillsTotal +
+    expenseTransactionsTotal +
+    invoice.entriesTotal +
+    budgetSpentTotal;
+  const incomeTotal = incomeReceivedTotal + incomePendingTotal;
 
   return {
     month,
@@ -525,13 +601,20 @@ export async function getMonthPlan(
     incomes,
     incomeReceivedTotal,
     incomePendingTotal,
-    incomeTotal: incomeReceivedTotal + incomePendingTotal,
+    incomeTotal,
     expenses,
     expenseTransactionsTotal,
     fixedBills,
     fixedBillsTotal,
     invoice,
+    budget,
+    budgetPlannedTotal,
+    budgetSpentTotal,
+    budgetRemainingTotal,
     expenseTotal,
     balance: incomeReceivedTotal - expenseTotal,
+    projectedLeftover: incomeTotal - expenseTotal - budgetRemainingTotal,
+    projectedLeftoverReceivedOnly:
+      incomeReceivedTotal - expenseTotal - budgetRemainingTotal,
   };
 }

@@ -13,6 +13,7 @@ import {
 import { FinanceSubNav } from "@/components/modules/financeiro/FinanceSubNav";
 import { AddPlannedIncomeForm } from "@/components/modules/financeiro/AddPlannedIncomeForm";
 import { IncomeReceivedToggle } from "@/components/modules/financeiro/IncomeReceivedToggle";
+import { BudgetSection } from "@/components/modules/financeiro/BudgetSection";
 import {
   fixedBillTypeLabels,
   transactionCategoryLabels,
@@ -76,15 +77,62 @@ export default async function PlanejamentoPage({
             icon={<TrendingDown size={16} className="text-danger" />}
             valueClassName="text-danger"
           />
+          {/* No lugar do antigo "saldo projetado": ele não descontava o
+              orçamento e mostrava folga que já tinha destino. A sobra de
+              verdade fica no quadro logo abaixo. */}
           <StatCard
-            label={previsto ? "Saldo projetado" : "Saldo do mês"}
-            value={formatCurrencyBRL(plan.balance)}
+            label="Reservado no orçamento"
+            value={formatCurrencyBRL(plan.budgetRemainingTotal)}
             icon={<Wallet size={16} className="text-text-secondary" />}
-            valueClassName={
-              plan.balance >= 0 ? "text-success" : "text-danger"
-            }
+            valueClassName="text-text-primary"
           />
         </div>
+
+        <Card>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-sm text-text-secondary">Sobra prevista no fim do mês</p>
+              <p
+                className={
+                  "text-3xl font-semibold " +
+                  (plan.projectedLeftover >= 0 ? "text-success" : "text-danger")
+                }
+              >
+                {formatCurrencyBRL(plan.projectedLeftover)}
+              </p>
+            </div>
+            {plan.incomePendingTotal > 0 && (
+              <p className="text-sm text-text-secondary">
+                Só com o que já caiu:{" "}
+                <span
+                  className={
+                    "font-semibold " +
+                    (plan.projectedLeftoverReceivedOnly >= 0
+                      ? "text-success"
+                      : "text-danger")
+                  }
+                >
+                  {formatCurrencyBRL(plan.projectedLeftoverReceivedOnly)}
+                </span>
+              </p>
+            )}
+          </div>
+          <p className="mt-2 text-xs text-text-secondary">
+            Todas as entradas do mês (inclusive as previstas) menos contas
+            fixas, cartão, saídas lançadas e tudo o que está separado no
+            orçamento, gasto ou não.
+          </p>
+        </Card>
+
+        <BudgetSection
+          items={plan.budget}
+          plannedTotal={plan.budgetPlannedTotal}
+          spentTotal={plan.budgetSpentTotal}
+          remainingTotal={plan.budgetRemainingTotal}
+          businesses={businesses}
+          month={month}
+          year={year}
+        />
 
         <Card>
           <CardTitle className="mb-2">
@@ -105,6 +153,14 @@ export default async function PlanejamentoPage({
               </span>
               <span className="text-text-primary">
                 {formatCurrencyBRL(plan.invoice.entriesTotal)}
+              </span>
+            </li>
+            <li className="flex items-center justify-between">
+              <span className="text-text-secondary">
+                Gastos lançados no orçamento
+              </span>
+              <span className="text-text-primary">
+                {formatCurrencyBRL(plan.budgetSpentTotal)}
               </span>
             </li>
             <li className="flex items-center justify-between">

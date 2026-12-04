@@ -9,6 +9,10 @@ export const transactionCategoryLabels: Record<string, string> = {
   CUSTO_OPERACIONAL: "Custo operacional",
   CARTAO_CREDITO: "Cartão de crédito",
   BELEZA: "Beleza e autocuidado",
+  TRANSPORTE: "Transporte",
+  IMPOSTO: "Impostos (DAS)",
+  PRESENTES: "Presentes",
+  PAGAMENTO_DIVIDA: "Pagamento de dívida",
   OUTRO: "Outro",
 };
 
