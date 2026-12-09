@@ -1,10 +1,10 @@
 import { AlertTriangle, CalendarClock, FolderKanban, ListTodo } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { Topbar } from "@/components/layout/Topbar";
 import { StatCard } from "@/components/ui";
 import { ProjectGrid } from "@/components/modules/projetos/ProjectGrid";
 import { ProjectFilterBar } from "@/components/modules/projetos/ProjectFilterBar";
 import { getProjectsCalendarItems, getProjectsOverview } from "@/lib/projects";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { ProjectsOverviewTabs } from "@/components/modules/projetos/ProjectsOverviewTabs";
 import { projectSortOptions, type ProjectSort } from "@/lib/projects-shared";
 
@@ -26,11 +26,7 @@ export default async function ProjetosPage({
 
   const [{ projects, summary }, businesses] = await Promise.all([
     getProjectsOverview(sp.businessId || undefined),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    getActiveBusinesses(),
   ]);
 
   // Os cards de resumo acompanham o filtro de negócio (que já entrou na

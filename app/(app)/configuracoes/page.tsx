@@ -14,6 +14,7 @@ import { WaterSettingsForm } from "@/components/modules/configuracoes/WaterSetti
 import { PricingSettingsForm } from "@/components/modules/configuracoes/PricingSettingsForm";
 import { getGoogleSyncStatus } from "@/lib/agenda";
 import { getUserSettings } from "@/lib/settings";
+import { getPriorityLevels } from "@/lib/priority-levels";
 
 export const dynamic = "force-dynamic";
 
@@ -44,10 +45,7 @@ export default async function ConfiguracoesPage({
       orderBy: { createdAt: "asc" },
       select: { id: true, name: true, active: true },
     }),
-    prisma.priorityLevel.findMany({
-      orderBy: { order: "asc" },
-      select: { id: true, name: true, color: true, order: true },
-    }),
+    getPriorityLevels(),
   ]);
 
   const normal = templates.filter((t) => t.type === "ROTINA_NORMAL");

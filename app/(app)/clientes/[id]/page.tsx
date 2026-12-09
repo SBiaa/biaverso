@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { prisma } from "@/lib/prisma";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { Topbar } from "@/components/layout/Topbar";
 import { BusinessBadge, Card, CardTitle } from "@/components/ui";
 import { ClientContactForm } from "@/components/modules/clientes/ClientContactForm";
@@ -69,11 +70,7 @@ export default async function ClientDetailPage({
         },
       },
     }),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    getActiveBusinesses(),
   ]);
 
   if (!client) notFound();

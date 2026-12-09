@@ -1,6 +1,7 @@
 import { Gift, ListChecks, Sparkles } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getMonthPlan } from "@/lib/finance";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { Topbar } from "@/components/layout/Topbar";
 import { Card, CardTitle, StatCard } from "@/components/ui";
 import { WishlistForm } from "@/components/modules/desejos/WishlistForm";
@@ -56,7 +57,7 @@ export default async function DesejosPage({
       include: { business: true },
       orderBy: [{ priority: "asc" }, { createdAt: "desc" }],
     }),
-    prisma.business.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    getActiveBusinesses(),
     // O que sobra do mês é o que diz se a lista cabe.
     getMonthPlan(mes, ano),
   ]);

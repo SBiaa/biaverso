@@ -9,6 +9,7 @@ import { ProductPricingPanel } from "@/components/modules/produtos/ProductPricin
 import { getUserSettings } from "@/lib/settings";
 import { costItemsQuery, effectivePrice } from "@/lib/produtos";
 import { formatCurrencyBRL } from "@/lib/utils";
+import { getActiveBusinesses } from "@/lib/businesses";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,7 @@ export default async function ProdutoDetailPage({
         },
       },
     }),
-    prisma.business.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    getActiveBusinesses(),
     prisma.product.findMany({
       where: { category: { not: null } },
       distinct: ["category"],

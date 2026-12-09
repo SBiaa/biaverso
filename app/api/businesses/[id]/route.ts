@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { parseBody, route } from "@/lib/api";
 import { businessPatchSchema } from "@/lib/schemas";
@@ -27,16 +28,16 @@ export const PATCH = route(async (request: Request, { params }: Params) => {
     ]);
   }
 
-  return NextResponse.json(
-    await prisma.business.update({
-      where: { id },
-      data: {
-        ...data,
-        // Lista inteira: o que não vier é desligado deste negócio.
-        ...(pillarIds && { pillars: { set: pillarIds.map((pillarId) => ({ id: pillarId })) } }),
-      },
-    }),
-  );
+  const business = await prisma.business.update({
+    where: { id },
+    data: {
+      ...data,
+      // Lista inteira: o que não vier é desligado deste negócio.
+      ...(pillarIds && { pillars: { set: pillarIds.map((pillarId) => ({ id: pillarId })) } }),
+    },
+  });
+  revalidateTag("businesses", { expire: 0 });
+  return NextResponse.json(business);
 });
 
 export const DELETE = route(async (_request: Request, { params }: Params) => {
@@ -45,5 +46,6 @@ export const DELETE = route(async (_request: Request, { params }: Params) => {
   // junto (onDelete: Cascade), assim como modulos, pedidos e colecoes.
   // Transacoes e ideias soltam o vinculo (SetNull).
   await prisma.business.delete({ where: { id } });
+  revalidateTag("businesses", { expire: 0 });
   return NextResponse.json({ ok: true });
 });

@@ -10,6 +10,7 @@ import { orderStatusLabels } from "@/lib/labels";
 import { cn, formatCurrencyBRL, formatDateBR } from "@/lib/utils";
 import { orderStatusColors } from "@/lib/loja";
 import { getUserSettings } from "@/lib/settings";
+import { getPriorityLevels } from "@/lib/priority-levels";
 import {
   buildCostBreakdown,
   costItemsQuery,
@@ -42,10 +43,7 @@ export default async function CollectionDetailPage({
       },
     }),
     getUserSettings(),
-    prisma.priorityLevel.findMany({
-      orderBy: { order: "asc" },
-      select: { id: true, name: true, color: true, order: true },
-    }),
+    getPriorityLevels(),
   ]);
   if (!collection || collection.businessId !== businessId) notFound();
 

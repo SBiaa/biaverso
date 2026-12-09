@@ -1,5 +1,5 @@
-import { prisma } from "@/lib/prisma";
 import { getCreditCard, getInvoice } from "@/lib/finance";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { daysUntil, invoiceDueDate } from "@/lib/finance-calc";
 import { Topbar } from "@/components/layout/Topbar";
 import { Card, MonthPicker } from "@/components/ui";
@@ -37,7 +37,7 @@ export default async function CartaoPage({
   // antes das outras leituras para as assinaturas do mês existirem.
   const invoice = await getInvoice(month, year);
   const [businesses, card] = await Promise.all([
-    prisma.business.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    getActiveBusinesses(),
     getCreditCard(),
   ]);
 

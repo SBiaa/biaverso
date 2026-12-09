@@ -9,6 +9,8 @@ import { DesiresSection } from "@/components/modules/visao/DesiresSection";
 import { PillarBrainstormSection } from "@/components/modules/visao/PillarBrainstormSection";
 import type { BrainstormItemDTO } from "@/components/modules/ano/brainstorm-shared";
 import { planningYear } from "@/lib/year-plan";
+import { getActiveBusinesses } from "@/lib/businesses";
+import { getPriorityLevels } from "@/lib/priority-levels";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +22,8 @@ export default async function PillarDetailPage({
   const { pillarId } = await params;
 
   const [levels, businesses] = await Promise.all([
-    prisma.priorityLevel.findMany({
-      orderBy: { order: "asc" },
-      select: { id: true, name: true, color: true, order: true },
-    }),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    getPriorityLevels(),
+    getActiveBusinesses(),
   ]);
 
   const pillar = await prisma.pillar.findUnique({

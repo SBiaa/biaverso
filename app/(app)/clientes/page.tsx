@@ -1,5 +1,6 @@
 import { Users } from "lucide-react";
 import { prisma } from "@/lib/prisma";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { Topbar } from "@/components/layout/Topbar";
 import { StatCard } from "@/components/ui";
 import { NewClientForm } from "@/components/modules/clientes/NewClientForm";
@@ -103,11 +104,7 @@ export default async function ClientesPage({
           },
         },
       }),
-      prisma.business.findMany({
-        where: { active: true },
-        orderBy: { name: "asc" },
-        select: { id: true, name: true, color: true },
-      }),
+      getActiveBusinesses(),
       prisma.client.findMany({
         where: { niche: { not: null } },
         distinct: ["niche"],

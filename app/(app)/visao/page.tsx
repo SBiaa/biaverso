@@ -13,6 +13,8 @@ import {
   MeasuredGoalsTable,
   type MeasuredRow,
 } from "@/components/modules/visao/MeasuredGoalsTable";
+import { getActiveBusinesses } from "@/lib/businesses";
+import { getPriorityLevels } from "@/lib/priority-levels";
 
 export const dynamic = "force-dynamic";
 
@@ -84,15 +86,8 @@ export default async function VisaoPage({
         lesson: true,
       },
     }),
-    prisma.priorityLevel.findMany({
-      orderBy: { order: "asc" },
-      select: { id: true, name: true, color: true, order: true },
-    }),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, color: true },
-    }),
+    getPriorityLevels(),
+    getActiveBusinesses(),
   ]);
 
   const pillarRows: PillarRow[] = pillars.map((p) => ({

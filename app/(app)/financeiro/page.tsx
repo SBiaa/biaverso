@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { getCreditCard, getMonthPlan } from "@/lib/finance";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { invoiceDueDate } from "@/lib/finance-calc";
 import { Topbar } from "@/components/layout/Topbar";
 import {
@@ -60,7 +61,7 @@ async function getFinanceData() {
         take: 8,
         include: { business: true },
       }),
-      prisma.business.findMany({ where: { active: true } }),
+      getActiveBusinesses(),
       getCreditCard(),
     ]);
 

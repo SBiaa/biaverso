@@ -6,6 +6,7 @@ import { TransactionsFilters } from "@/components/modules/financeiro/Transaction
 import { AddTransactionForm } from "@/components/modules/financeiro/AddTransactionForm";
 import { TransactionsList } from "@/components/modules/financeiro/TransactionsList";
 import { nextUtcDay, parseDateOnly } from "@/lib/utils";
+import { getActiveBusinesses } from "@/lib/businesses";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ export default async function TransacoesPage({
       orderBy: { date: "desc" },
       include: { business: true },
     }),
-    prisma.business.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
+    getActiveBusinesses(),
   ]);
 
   return (

@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { donePostStatuses, doneTaskStatuses } from "@/lib/ace-shared";
 import { addUtcDays, toDateInputValue, todayUtc } from "@/lib/utils";
@@ -19,6 +20,23 @@ import { getWeekStart } from "@/lib/cardapio";
 export * from "@/lib/projects-shared";
 
 import type { ProjectCard, ProjectsOverview } from "@/lib/projects-shared";
+
+/**
+ * Projetos em andamento de todos os negócios, só o básico pra ligar uma
+ * tarefa a um projeto (painel da tarefa do dia). Cacheada pelo mesmo motivo
+ * que getActiveBusinesses. Invalidada em app/api/projects/route.ts e
+ * app/api/projects/[id]/route.ts.
+ */
+export const getActiveProjectsLookup = unstable_cache(
+  async () =>
+    prisma.project.findMany({
+      where: { status: "EM_ANDAMENTO" },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, businessId: true },
+    }),
+  ["active-projects-lookup"],
+  { tags: ["projects-active"] },
+);
 
 /**
  * Alimenta a página /projetos e a aba Projetos do negócio.

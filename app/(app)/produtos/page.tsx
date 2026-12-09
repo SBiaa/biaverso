@@ -8,6 +8,7 @@ import { ProductFilters } from "@/components/modules/produtos/ProductFilters";
 import { NewProductButton } from "@/components/modules/produtos/NewProductButton";
 import { getUserSettings } from "@/lib/settings";
 import { buildCostBreakdown, costItemsQuery, marginAt } from "@/lib/produtos";
+import { getActiveBusinesses } from "@/lib/businesses";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -51,10 +52,7 @@ export default async function ProdutosPage({
           _count: { select: { collectionItems: true } },
         },
       }),
-      prisma.business.findMany({
-        where: { active: true },
-        orderBy: { name: "asc" },
-      }),
+      getActiveBusinesses(),
       // As categorias existentes viram as opções do filtro e do datalist: assim a
       // lista se organiza sozinha, sem um enum para manter à mão.
       prisma.product.findMany({

@@ -18,6 +18,7 @@ import { HomeHabitList } from "@/components/modules/home/HomeHabitList";
 import { HomeTaskList } from "@/components/modules/home/HomeTaskList";
 import { QuickCaptureForm } from "@/components/modules/ideias/QuickCaptureForm";
 import { RadarHomeNote } from "@/components/modules/radar/RadarHomeNote";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { WaterTracker } from "@/components/modules/dia/WaterTracker";
 import { getOrCreateDay } from "@/lib/day";
 import { getWeekStart, weekdayIndex } from "@/lib/cardapio";
@@ -116,11 +117,7 @@ async function getDashboardData() {
     }),
     getUserSettings(),
     // Só para o destino da captura rápida de ideias.
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
+    getActiveBusinesses(),
   ]);
 
   const saldo = (entradas._sum.amount ?? 0) - (saidas._sum.amount ?? 0);

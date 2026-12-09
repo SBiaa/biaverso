@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
 import { Topbar } from "@/components/layout/Topbar";
 import { bottomNavItems, navGroups, type NavItem } from "@/components/layout/nav-config";
 import { CommandPaletteTrigger } from "@/components/layout/CommandPalette";
 import { getBusinessIcon } from "@/lib/business-visuals";
+import { getActiveBusinesses } from "@/lib/businesses";
 
 // Já estão na barra de baixo, que fica sempre visível: repetir aqui só faria
 // a lista crescer sem dar acesso novo a nada.
@@ -33,11 +33,7 @@ function DestinationLink({ item }: { item: NavItem }) {
 export default async function MaisPage() {
   // Esta é a barra lateral do celular, então respeita a mesma escolha: quem
   // está fora do menu continua em "Todos os negócios" e na busca.
-  const businesses = await prisma.business.findMany({
-    where: { active: true, showInNav: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, icon: true },
-  });
+  const businesses = (await getActiveBusinesses()).filter((b) => b.showInNav);
 
   // Os mesmos grupos da sidebar, com os negócios pendurados no grupo deles.
   // Antes esta tela era uma grade única de 18 cartões idênticos: a hierarquia

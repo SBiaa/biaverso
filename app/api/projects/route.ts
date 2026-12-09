@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { parseBody, route } from "@/lib/api";
 import { projectCreateSchema } from "@/lib/schemas";
@@ -18,5 +19,7 @@ export const POST = route(async (request: Request) => {
     },
   });
 
+  // Projeto nasce "EM_ANDAMENTO": entra na lista cacheada (lib/projects.ts).
+  revalidateTag("projects-active", { expire: 0 });
   return NextResponse.json(project);
 });

@@ -4,7 +4,7 @@ import { BottomNav } from "@/components/layout/BottomNav";
 import { CommandPalette } from "@/components/layout/CommandPalette";
 import { CalendarSyncPoller } from "@/components/modules/agenda/CalendarSyncPoller";
 import { UsageTracker } from "@/components/layout/UsageTracker";
-import { prisma } from "@/lib/prisma";
+import { getActiveBusinesses } from "@/lib/businesses";
 
 // A lista de negócios é o único dado de runtime do layout. Enquanto ela era
 // aguardada aqui em cima, TODA navegação ficava bloqueada nela: o `loading.tsx`
@@ -12,11 +12,7 @@ import { prisma } from "@/lib/prisma";
 // congelada até o banco responder. Isolada num filho com Suspense, a navegação
 // pinta na hora e só a lista de negócios chega depois.
 async function SidebarWithBusinesses() {
-  const businesses = await prisma.business.findMany({
-    where: { active: true },
-    orderBy: { name: "asc" },
-    select: { id: true, name: true, icon: true, showInNav: true },
-  });
+  const businesses = await getActiveBusinesses();
 
   return (
     <>

@@ -1,6 +1,6 @@
 import { Hourglass, TrendingDown, TrendingUp, Wallet } from "lucide-react";
-import { prisma } from "@/lib/prisma";
 import { getMonthPlan } from "@/lib/finance";
+import { getActiveBusinesses } from "@/lib/businesses";
 import { Topbar } from "@/components/layout/Topbar";
 import {
   Badge,
@@ -40,10 +40,7 @@ export default async function PlanejamentoPage({
   const year = parseIntParam(params.year, 1970, 2999) ?? today.getUTCFullYear();
 
   const plan = await getMonthPlan(month, year);
-  const businesses = await prisma.business.findMany({
-    where: { active: true },
-    orderBy: { name: "asc" },
-  });
+  const businesses = await getActiveBusinesses();
 
   // Mês que já passou (ou o corrente) mostra o que de fato foi lançado; mês
   // futuro é previsão em cima das recorrências.

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { parseBody, route } from "@/lib/api";
 import { projectPatchSchema } from "@/lib/schemas";
@@ -32,6 +33,9 @@ export const PATCH = route(async (request: Request, { params }: Params) => {
     await linkClientToBusiness(patch.clientId, project.businessId);
   }
 
+  // `status` pode ter entrado ou saído de EM_ANDAMENTO: invalida sempre, não
+  // só quando o patch toca status, porque o patch pode vir sem esse campo.
+  revalidateTag("projects-active", { expire: 0 });
   return NextResponse.json(project);
 });
 
@@ -39,5 +43,6 @@ export const DELETE = route(async (_request: Request, { params }: Params) => {
   const { id } = await params;
   // Posts, tarefas de produção e tarefas do dia soltam o vínculo (onDelete: SetNull).
   await prisma.project.delete({ where: { id } });
+  revalidateTag("projects-active", { expire: 0 });
   return NextResponse.json({ ok: true });
 });

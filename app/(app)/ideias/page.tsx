@@ -4,6 +4,7 @@ import { QuickCaptureForm } from "@/components/modules/ideias/QuickCaptureForm";
 import { IdeaFilters } from "@/components/modules/ideias/IdeaFilters";
 import { IdeaCard } from "@/components/modules/ideias/IdeaCard";
 import { IDEA_TABS, type IdeaStatus } from "@/components/modules/ideias/labels";
+import { getActiveBusinesses } from "@/lib/businesses";
 import type { Prisma } from "@/app/generated/prisma/client";
 
 export const dynamic = "force-dynamic";
@@ -49,11 +50,7 @@ export default async function IdeiasPage({
       },
     }),
     prisma.idea.groupBy({ by: ["status"], where: byDestination, _count: { _all: true } }),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, color: true },
-    }),
+    getActiveBusinesses(),
   ]);
 
   const counts = Object.fromEntries(

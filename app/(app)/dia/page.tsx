@@ -27,6 +27,9 @@ import { getCoverVersions } from "@/lib/business-cover";
 import { TodayRoutines } from "@/components/modules/beleza/TodayRoutines";
 import { DueCareToday } from "@/components/modules/beleza/DueCareToday";
 import { getAppointmentsDueBy, getRoutinesForDay } from "@/lib/beleza";
+import { getActiveBusinesses } from "@/lib/businesses";
+import { getPriorityLevels } from "@/lib/priority-levels";
+import { getActiveProjectsLookup } from "@/lib/projects";
 import { syncMissedDeadlines } from "@/lib/ace";
 import {
   productionTypeLabels,
@@ -267,10 +270,7 @@ async function WorkSection({
   } as const;
 
   const [levels, production, collection, doneProduction, doneCollection, openProspectTasks, doneProspect, lessons, doneLessons, studies, doneStudies, posts, donePosts, orders, businesses, projects, covers] = await Promise.all([
-    prisma.priorityLevel.findMany({
-      orderBy: { order: "asc" },
-      select: { id: true, name: true, color: true, order: true },
-    }),
+    getPriorityLevels(),
     prisma.productionTask.findMany({
       where: { status: { notIn: ["CONCLUIDO", "CANCELADO"] } },
       select: productionSelect,
@@ -334,17 +334,9 @@ async function WorkSection({
       select: postSelect,
     }),
     prisma.workTaskOrder.findMany({ select: { kind: true, taskId: true, position: true } }),
-    prisma.business.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, color: true },
-    }),
+    getActiveBusinesses(),
     // Para o painel da tarefa: ligar uma tarefa de produção a um projeto.
-    prisma.project.findMany({
-      where: { status: "EM_ANDAMENTO" },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, businessId: true },
-    }),
+    getActiveProjectsLookup(),
     getCoverVersions(),
   ]);
 
