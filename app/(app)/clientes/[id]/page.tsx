@@ -59,6 +59,10 @@ export default async function ClientDetailPage({
                 done: true,
                 dueDate: true,
                 completedAt: true,
+                scheduledDate: true,
+                priorityLevelId: true,
+                estimateMinutes: true,
+                progress: true,
               },
             },
             prospectNotes: {
@@ -227,6 +231,12 @@ export default async function ClientDetailPage({
                         completedAt: t.completedAt
                           ? t.completedAt.toISOString()
                           : null,
+                        scheduledDate: t.scheduledDate
+                          ? t.scheduledDate.toISOString()
+                          : null,
+                        priorityLevelId: t.priorityLevelId,
+                        estimateMinutes: t.estimateMinutes,
+                        progress: t.progress,
                       })),
                       notes: link.prospectNotes.map((n) => ({
                         id: n.id,

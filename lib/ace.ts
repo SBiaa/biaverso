@@ -315,6 +315,10 @@ export const postRecordSelect = {
   script: true,
   visualBrief: true,
   storySupport: true,
+  progress: true,
+  scheduledDate: true,
+  priorityLevelId: true,
+  estimateMinutes: true,
 } satisfies Prisma.ContentPostSelect;
 
 export const taskRecordSelect = {

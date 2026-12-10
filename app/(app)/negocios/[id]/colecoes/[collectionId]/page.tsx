@@ -193,6 +193,8 @@ export default async function CollectionDetailPage({
             dueDate: t.dueDate ? t.dueDate.toISOString() : null,
             priorityLevelId: t.priorityLevelId,
             estimateMinutes: t.estimateMinutes,
+            scheduledDate: t.scheduledDate ? t.scheduledDate.toISOString() : null,
+            progress: t.progress,
           }))}
         />
 

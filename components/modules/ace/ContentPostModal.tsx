@@ -29,6 +29,13 @@ import {
 import { ClientOptions } from "./ClientOptions";
 import { StagedSteps } from "./StagedSteps";
 import { useSubtasks, type SubtaskItem } from "@/components/modules/tarefas/Subtasks";
+import { usePriorityLevels } from "@/components/modules/tarefas/usePriorityLevels";
+import {
+  emptyWorkPlan,
+  WorkPlanFields,
+  workPlanFrom,
+  workPlanPayload,
+} from "@/components/modules/tarefas/WorkPlanFields";
 
 const WEEKDAY_LABELS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -69,6 +76,11 @@ export type PostRecord = {
   script?: unknown;
   visualBrief?: unknown;
   storySupport?: string | null;
+  /** O post como tarefa: andamento, quando vou fazer, prioridade e tempo. */
+  progress?: string;
+  scheduledDate?: string | null;
+  priorityLevelId?: string | null;
+  estimateMinutes?: number | null;
 };
 type PostInitial = PostRecord;
 
@@ -408,6 +420,8 @@ export function ContentPostModal({
       ? formFromPost(post)
       : emptyForm(clients, projects, defaultClientId, defaultProjectId, defaultDate),
   );
+  const levels = usePriorityLevels();
+  const [plan, setPlan] = useState(() => (post ? workPlanFrom(post) : emptyWorkPlan()));
 
   function update<K extends keyof typeof form>(key: K, value: string) {
     setForm((prev) => {
@@ -435,11 +449,17 @@ export function ContentPostModal({
 
   async function handleSubmit() {
     if (!form.title.trim()) return;
+    const work = workPlanPayload(plan, { withProgress: isEdit });
+    if (!work.ok) {
+      setError(work.error);
+      return;
+    }
     setSaving(true);
     setError(null);
 
     const payload = {
       ...form,
+      ...work.payload,
       businessId,
       clientId: form.clientId || null,
       projectId: form.projectId || null,
@@ -646,6 +666,8 @@ export function ContentPostModal({
               />
             </Field>
           </div>
+
+          <WorkPlanFields value={plan} onChange={setPlan} levels={levels} showProgress={isEdit} />
 
           <Field label="Negócio">
             <select

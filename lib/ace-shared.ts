@@ -152,6 +152,10 @@ export function toPostRecord(post: {
   script?: unknown;
   visualBrief?: unknown;
   storySupport?: string | null;
+  progress?: string;
+  scheduledDate?: Date | null;
+  priorityLevelId?: string | null;
+  estimateMinutes?: number | null;
 }) {
   return {
     id: post.id,
@@ -174,6 +178,10 @@ export function toPostRecord(post: {
     script: post.script ?? null,
     visualBrief: post.visualBrief ?? null,
     storySupport: post.storySupport ?? null,
+    progress: post.progress ?? "A_FAZER",
+    scheduledDate: post.scheduledDate ? post.scheduledDate.toISOString() : null,
+    priorityLevelId: post.priorityLevelId ?? null,
+    estimateMinutes: post.estimateMinutes ?? null,
   };
 }
 

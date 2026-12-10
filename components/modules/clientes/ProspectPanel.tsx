@@ -21,6 +21,9 @@ import {
   leadSourceLabels,
 } from "@/lib/labels";
 import { cn, formatDateBR, toDateInputValue } from "@/lib/utils";
+import { usePriorityLevels } from "@/components/modules/tarefas/usePriorityLevels";
+import { WorkPlanChips } from "@/components/modules/tarefas/WorkPlanChips";
+import { WorkTaskEditModal } from "@/components/modules/tarefas/WorkTaskEditModal";
 
 export type ProspectStep = {
   id: string;
@@ -28,6 +31,10 @@ export type ProspectStep = {
   done: boolean;
   dueDate: string | null;
   completedAt: string | null;
+  scheduledDate: string | null;
+  priorityLevelId: string | null;
+  estimateMinutes: number | null;
+  progress: string;
 };
 
 export type ProspectNoteItem = {
@@ -70,6 +77,8 @@ export function ProspectPanel({ link }: { link: ProspectLink }) {
   const [newStep, setNewStep] = useState("");
   const [newStepDate, setNewStepDate] = useState("");
   const [noteText, setNoteText] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const levels = usePriorityLevels();
   const {
     items: steps,
     error: stepError,
@@ -323,14 +332,20 @@ export function ProspectPanel({ link }: { link: ProspectLink }) {
                       <Circle size={18} className="text-text-secondary" />
                     )}
                   </button>
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 text-text-primary",
-                      step.done && "text-text-secondary line-through",
-                    )}
-                  >
-                    {step.title}
-                  </span>
+                  <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(step.id)}
+                      title="Editar passo"
+                      className={cn(
+                        "text-left text-text-primary hover:underline",
+                        step.done && "text-text-secondary line-through",
+                      )}
+                    >
+                      {step.title}
+                    </button>
+                    <WorkPlanChips task={step} levels={levels} className="mt-0.5" />
+                  </div>
                   {step.done && step.completedAt ? (
                     <span className="text-xs text-text-secondary">
                       {formatDateBR(new Date(step.completedAt))}
@@ -472,6 +487,16 @@ export function ProspectPanel({ link }: { link: ProspectLink }) {
       </div>
 
       <ErrorNote message={error ?? stepError} />
+
+      {editingId && steps.some((s) => s.id === editingId) && (
+        <WorkTaskEditModal
+          task={steps.find((s) => s.id === editingId)!}
+          endpoint={`/api/prospect-tasks/${editingId}`}
+          levels={levels}
+          onSaved={() => router.refresh()}
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </section>
   );
 }

@@ -9,10 +9,12 @@ import type { PriorityLevelDTO } from "@/lib/task-plan";
  * servidor em vez de cada tela que os abre ter de repassá-la. Se a busca falhar,
  * o select fica só com "Sem prioridade" e o resto do formulário segue salvando.
  */
-export function usePriorityLevels(): PriorityLevelDTO[] {
+export function usePriorityLevels(skip = false): PriorityLevelDTO[] {
   const [levels, setLevels] = useState<PriorityLevelDTO[]>([]);
 
   useEffect(() => {
+    // Quem já tem a lista em mãos (a tela a passou) não precisa buscar.
+    if (skip) return;
     let cancelled = false;
     api
       .get<PriorityLevelDTO[]>("/api/priority-levels")
@@ -21,7 +23,7 @@ export function usePriorityLevels(): PriorityLevelDTO[] {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [skip]);
 
   return levels;
 }

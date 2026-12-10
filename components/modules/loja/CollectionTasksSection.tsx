@@ -32,8 +32,15 @@ import {
   IconButton,
 } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
-import { cn, formatDateBR, hexToRgba, todayUtc } from "@/lib/utils";
-import { formatMinutes, parseMinutes, type PriorityLevelDTO } from "@/lib/task-plan";
+import { cn, formatDateBR, todayUtc } from "@/lib/utils";
+import type { PriorityLevelDTO } from "@/lib/task-plan";
+import {
+  emptyWorkPlan,
+  WorkPlanFields,
+  workPlanPayload,
+} from "@/components/modules/tarefas/WorkPlanFields";
+import { WorkTaskEditModal } from "@/components/modules/tarefas/WorkTaskEditModal";
+import { WorkPlanChips } from "@/components/modules/tarefas/WorkPlanChips";
 
 export type CollectionTask = {
   id: string;
@@ -43,19 +50,23 @@ export type CollectionTask = {
   dueDate: string | null;
   priorityLevelId: string | null;
   estimateMinutes: number | null;
+  scheduledDate: string | null;
+  progress: string;
 };
 
-const emptyForm = { title: "", description: "", dueDate: "", priorityLevelId: "", estimate: "" };
+const emptyForm = { title: "", description: "", dueDate: "" };
 
 function SortableTask({
   task,
   levels,
   onToggle,
+  onEdit,
   onDelete,
 }: {
   task: CollectionTask;
   levels: PriorityLevelDTO[];
   onToggle: (id: string) => void;
+  onEdit: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
@@ -66,8 +77,6 @@ function SortableTask({
     transition,
     opacity: isDragging ? 0.5 : 1,
   };
-
-  const level = levels.find((l) => l.id === task.priorityLevelId);
 
   const overdue =
     !task.done &&
@@ -104,31 +113,18 @@ function SortableTask({
       </button>
 
       <div className="min-w-0 flex-1">
-        <p
+        <button
+          type="button"
+          onClick={() => onEdit(task.id)}
+          title="Editar tarefa"
           className={cn(
-            "text-sm text-text-primary",
+            "text-left text-sm text-text-primary hover:underline",
             task.done && "text-text-secondary line-through",
           )}
         >
           {task.title}
-        </p>
-        {(level || task.estimateMinutes) && (
-          <div className="mt-0.5 flex flex-wrap items-center gap-2">
-            {level && (
-              <span
-                className="rounded-full px-2 py-0.5 text-xs font-medium"
-                style={{ backgroundColor: hexToRgba(level.color, 0.14), color: level.color }}
-              >
-                {level.name}
-              </span>
-            )}
-            {task.estimateMinutes && (
-              <span className="text-xs text-text-secondary">
-                {formatMinutes(task.estimateMinutes)}
-              </span>
-            )}
-          </div>
-        )}
+        </button>
+        <WorkPlanChips task={task} levels={levels} className="mt-0.5" />
         {task.description && (
           <p className="text-xs text-text-secondary">{task.description}</p>
         )}
@@ -169,8 +165,11 @@ export function CollectionTasksSection({
   const [tasks, setTasks] = useState(initialTasks);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState(emptyForm);
+  const [plan, setPlan] = useState(emptyWorkPlan);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const editing = tasks.find((t) => t.id === editingId) ?? null;
 
   // Um toque curto não pode virar arrasto, senão marcar a tarefa no celular
   // move a lista em vez de concluir.
@@ -182,9 +181,9 @@ export function CollectionTasksSection({
   const progress = tasks.length === 0 ? 0 : Math.round((doneCount / tasks.length) * 100);
 
   async function add() {
-    const estimateMinutes = parseMinutes(form.estimate);
-    if (estimateMinutes === undefined) {
-      setError("Tempo inválido. Use algo como 45, 1h30 ou 2h.");
+    const work = workPlanPayload(plan, { withProgress: false });
+    if (!work.ok) {
+      setError(work.error);
       return;
     }
 
@@ -197,12 +196,12 @@ export function CollectionTasksSection({
           title: form.title,
           description: form.description || null,
           dueDate: form.dueDate || null,
-          priorityLevelId: form.priorityLevelId || null,
-          estimateMinutes,
+          ...work.payload,
         },
       );
       setTasks((prev) => [...prev, created]);
       setForm(emptyForm);
+      setPlan(emptyWorkPlan());
       setAdding(false);
     } catch (e) {
       setError(errorMessage(e));
@@ -311,6 +310,7 @@ export function CollectionTasksSection({
                   task={task}
                   levels={levels}
                   onToggle={toggle}
+                  onEdit={setEditingId}
                   onDelete={remove}
                 />
               ))}
@@ -339,28 +339,7 @@ export function CollectionTasksSection({
             onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
             className="rounded-md border border-border px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
           />
-          <div className="flex gap-2">
-            <select
-              value={form.priorityLevelId}
-              onChange={(e) => setForm({ ...form, priorityLevelId: e.target.value })}
-              aria-label="Prioridade"
-              className="min-w-0 flex-1 rounded-md border border-border px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-            >
-              <option value="">Sem prioridade</option>
-              {levels.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-            <input
-              value={form.estimate}
-              onChange={(e) => setForm({ ...form, estimate: e.target.value })}
-              placeholder="Tempo (ex.: 1h30)"
-              aria-label="Tempo estimado"
-              className="min-w-0 flex-1 rounded-md border border-border px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-            />
-          </div>
+          <WorkPlanFields value={plan} onChange={setPlan} levels={levels} showProgress={false} />
           <div className="flex gap-2">
             <Button type="button" onClick={add} disabled={saving || !form.title.trim()}>
               Adicionar
@@ -390,6 +369,19 @@ export function CollectionTasksSection({
       )}
 
       <ErrorNote message={error} />
+
+      {editing && (
+        <WorkTaskEditModal
+          task={editing}
+          endpoint={`/api/collections/${collectionId}/tasks/${editing.id}`}
+          withDescription
+          levels={levels}
+          onSaved={(change) =>
+            setTasks((prev) => prev.map((t) => (t.id === editing.id ? { ...t, ...change } : t)))
+          }
+          onClose={() => setEditingId(null)}
+        />
+      )}
     </Card>
   );
 }

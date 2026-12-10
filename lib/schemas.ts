@@ -602,6 +602,10 @@ export const contentPostCreateSchema = z.object({
   storySupport: optionalText,
   externalSource: optionalText,
   externalId: optionalText,
+  // O post como tarefa: data de fazer, prioridade e tempo (o andamento nasce A_FAZER).
+  scheduledDate: dateOnly.nullish(),
+  priorityLevelId: optionalId,
+  estimateMinutes,
 });
 export const contentPostPatchSchema = contentPostCreateSchema
   .omit({ businessId: true, status: true })
@@ -611,11 +615,8 @@ export const contentPostPatchSchema = contentPostCreateSchema
     // Feed: fixar grava a hora (o Instagram ordena os fixados por ela).
     pinned: z.boolean().optional(),
     gridGroupId: optionalTextPatch,
-    // O post como tarefa no Dia: andamento, data de fazer, prioridade e tempo.
+    // O post como tarefa no Dia: andamento (data, prioridade e tempo vêm do create).
     progress: z.enum(E.TaskProgress).optional(),
-    scheduledDate: dateOnly.nullish(),
-    priorityLevelId: optionalId,
-    estimateMinutes,
   });
 
 export const productionTaskCreateSchema = z.object({

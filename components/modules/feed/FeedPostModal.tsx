@@ -8,6 +8,13 @@ import { api, errorMessage } from "@/lib/client-api";
 import { resizePostCover } from "@/lib/client-photo";
 import { contentPilarLabels, contentStatusLabels, postTypeLabels } from "@/lib/labels";
 import { FEED_CREATE_TYPES, FEED_STATUSES, postCoverUrl, type FeedPost } from "@/lib/feed";
+import { usePriorityLevels } from "@/components/modules/tarefas/usePriorityLevels";
+import {
+  emptyWorkPlan,
+  WorkPlanFields,
+  workPlanFrom,
+  workPlanPayload,
+} from "@/components/modules/tarefas/WorkPlanFields";
 
 export type FeedProjectOption = { id: string; name: string };
 
@@ -57,6 +64,8 @@ export function FeedPostModal({
     projectId: post?.projectId ?? projects[0]?.id ?? "",
     pinned: !!post?.pinnedAt,
   });
+  const levels = usePriorityLevels();
+  const [plan, setPlan] = useState(() => (post ? workPlanFrom(post) : emptyWorkPlan()));
 
   const typeOptions = FEED_CREATE_TYPES.includes(form.type as (typeof FEED_CREATE_TYPES)[number])
     ? FEED_CREATE_TYPES
@@ -78,10 +87,16 @@ export function FeedPostModal({
 
   async function handleSubmit() {
     if (!form.title.trim()) return;
+    const work = workPlanPayload(plan, { withProgress: isEdit });
+    if (!work.ok) {
+      setError(work.error);
+      return;
+    }
     setSaving(true);
     setError(null);
 
     const payload = {
+      ...work.payload,
       title: form.title,
       type: form.type,
       status: form.status,
@@ -250,6 +265,8 @@ export function FeedPostModal({
           </label>
         </div>
       </div>
+
+      <WorkPlanFields value={plan} onChange={setPlan} levels={levels} showProgress={isEdit} />
 
       <Field label="Legenda">
         <textarea

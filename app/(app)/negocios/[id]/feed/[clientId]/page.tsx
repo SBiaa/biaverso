@@ -62,6 +62,10 @@ export default async function ClientFeedPage({
         caption: true,
         notes: true,
         projectId: true,
+        progress: true,
+        scheduledDate: true,
+        priorityLevelId: true,
+        estimateMinutes: true,
         cover: { select: { updatedAt: true } },
       },
     }),
@@ -88,6 +92,10 @@ export default async function ClientFeedPage({
     notes: p.notes,
     projectId: p.projectId,
     coverVersion: p.cover ? p.cover.updatedAt.getTime() : null,
+    progress: p.progress,
+    scheduledDate: p.scheduledDate ? p.scheduledDate.toISOString() : null,
+    priorityLevelId: p.priorityLevelId,
+    estimateMinutes: p.estimateMinutes,
   }));
 
   const profile = client.instagramProfile;

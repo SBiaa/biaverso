@@ -19,7 +19,11 @@ import {
 } from "./ContentPostModal";
 import { ClientOptions } from "./ClientOptions";
 import { StagedSteps } from "./StagedSteps";
-import { parseMinutes } from "@/lib/task-plan";
+import {
+  emptyWorkPlan,
+  WorkPlanFields,
+  workPlanPayload,
+} from "@/components/modules/tarefas/WorkPlanFields";
 import { usePriorityLevels } from "@/components/modules/tarefas/usePriorityLevels";
 import type { SubtaskItem } from "@/components/modules/tarefas/Subtasks";
 
@@ -134,8 +138,6 @@ function emptyForm(
     notes: "",
     clientId,
     projectId: defaultProjectId ?? mostRecentProjectId(projects, clientId),
-    priorityLevelId: "",
-    estimate: "",
   };
 }
 
@@ -166,6 +168,7 @@ export function ProductionTaskModal({
   const [error, setError] = useState<string | null>(null);
   const levels = usePriorityLevels();
   const [draftSteps, setDraftSteps] = useState<DraftStep[]>([]);
+  const [plan, setPlan] = useState(emptyWorkPlan);
   const [form, setForm] = useState(() =>
     emptyForm(clients, projects, defaultClientId, defaultProjectId, defaultDate),
   );
@@ -188,9 +191,9 @@ export function ProductionTaskModal({
   async function handleSubmit() {
     if (!form.title.trim()) return;
 
-    const estimateMinutes = parseMinutes(form.estimate);
-    if (estimateMinutes === undefined) {
-      setError("Tempo inválido. Use algo como 45, 1h30 ou 2h.");
+    const work = workPlanPayload(plan, { withProgress: false });
+    if (!work.ok) {
+      setError(work.error);
       return;
     }
 
@@ -199,8 +202,7 @@ export function ProductionTaskModal({
 
     const payload = {
       ...form,
-      priorityLevelId: form.priorityLevelId || null,
-      estimateMinutes,
+      ...work.payload,
       businessId,
       clientId: form.clientId || null,
       projectId: form.projectId || null,
@@ -260,32 +262,7 @@ export function ProductionTaskModal({
         <DraftSteps steps={draftSteps} type={form.type} onChange={setDraftSteps} />
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <div>
-          <p className="mb-1 text-xs text-text-secondary">Prioridade</p>
-          <select
-            value={form.priorityLevelId}
-            onChange={(e) => update("priorityLevelId", e.target.value)}
-            className="w-full rounded-md border border-border px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-          >
-            <option value="">Sem prioridade</option>
-            {levels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <p className="mb-1 text-xs text-text-secondary">Tempo estimado</p>
-          <input
-            value={form.estimate}
-            onChange={(e) => update("estimate", e.target.value)}
-            placeholder="Ex.: 45, 1h30, 2h"
-            className="w-full rounded-md border border-border px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent"
-          />
-        </div>
-      </div>
+      <WorkPlanFields value={plan} onChange={setPlan} levels={levels} showProgress={false} />
 
       <div className="grid grid-cols-2 gap-2">
         <select

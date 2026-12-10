@@ -38,6 +38,11 @@ export type FeedPost = {
   projectId: string | null;
   /** `updatedAt` da capa em ms; null = sem imagem ainda (slot tracejado). */
   coverVersion: number | null;
+  /** O post como tarefa: andamento, quando vou fazer, prioridade e tempo. */
+  progress: string;
+  scheduledDate: string | null;
+  priorityLevelId: string | null;
+  estimateMinutes: number | null;
 };
 
 /**
