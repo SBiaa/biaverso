@@ -1,7 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, FileText, FolderKanban, ListTodo, Plus } from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  CircleDashed,
+  Clapperboard,
+  FileText,
+  FolderKanban,
+  GalleryHorizontalEnd,
+  Image as ImageIcon,
+  ListTodo,
+  Plus,
+  Video,
+} from "lucide-react";
 import {
   DndContext,
   PointerSensor,
@@ -24,6 +36,8 @@ export type ProjectItem = {
   id: string;
   title: string;
   typeLabel: string;
+  /** Formato do post (STORY, REELS, CARROSSEL...): escolhe o ícone e o filtro. */
+  postType?: string;
   statusLabel: string;
   statusColor: string;
   /** Publicação (post) ou prazo (tarefa), como "YYYY-MM-DD". */
@@ -50,6 +64,38 @@ export type ProjectItem = {
   /** Só no calendário geral: de qual projeto/negócio o item é. */
   context?: { projectName: string; businessName: string; color: string; href: string };
 };
+
+/**
+ * Ícone do item: tarefa, fim de projeto e um por formato de post (story,
+ * reels, carrossel...), para bater o olho e saber o que é.
+ */
+export function ItemTypeIcon({
+  item,
+  size = 11,
+  className = "mt-px shrink-0",
+}: {
+  item: Pick<ProjectItem, "kind" | "postType">;
+  size?: number;
+  className?: string;
+}) {
+  const props = { size, className, "aria-hidden": true as const };
+  if (item.kind === "task") return <ListTodo {...props} />;
+  if (item.kind === "project") return <FolderKanban {...props} />;
+  switch (item.postType) {
+    case "STORY":
+      return <CircleDashed {...props} />;
+    case "REELS":
+      return <Clapperboard {...props} />;
+    case "FEED_FOTO":
+      return <ImageIcon {...props} />;
+    case "FEED_VIDEO":
+      return <Video {...props} />;
+    case "CARROSSEL":
+      return <GalleryHorizontalEnd {...props} />;
+    default:
+      return <FileText {...props} />;
+  }
+}
 
 const WEEKDAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -117,6 +163,7 @@ function MonthList({
                   item.done && "opacity-60",
                 )}
               >
+                <ItemTypeIcon item={item} />
                 <span className="min-w-0 flex-1 font-medium">
                   {item.kind === "project" ? `Fim: ${item.title}` : item.title}
                 </span>
@@ -130,6 +177,7 @@ function MonthList({
                 onClick={() => onOpen(item)}
                 className="flex min-h-11 items-center gap-2 rounded-md border border-dashed border-border px-3 py-2 text-left text-sm text-text-secondary"
               >
+                <ItemTypeIcon item={item} />
                 <span className="shrink-0 text-[11px] font-semibold uppercase">Finalizar</span>
                 <span className="min-w-0 flex-1">{item.title}</span>
               </button>
@@ -186,15 +234,14 @@ function ItemChip({ item, onOpen }: { item: ProjectItem; onOpen: () => void }) {
         isDragging && "relative z-20 opacity-70 shadow-md",
       )}
     >
-      {item.kind === "post" ? (
-        <FileText size={11} className="mt-px shrink-0" />
-      ) : item.kind === "task" ? (
-        <ListTodo size={11} className="mt-px shrink-0" />
-      ) : (
-        <FolderKanban size={11} className="mt-px shrink-0" />
-      )}
-      <span className="line-clamp-2 font-medium">
-        {item.kind === "project" ? `Fim: ${item.title}` : item.title}
+      <ItemTypeIcon item={item} />
+      <span className="flex min-w-0 flex-col">
+        <span className="line-clamp-2 font-medium">
+          {item.kind === "project" ? `Fim: ${item.title}` : item.title}
+        </span>
+        {item.kind !== "project" && (
+          <span className="text-[10px] opacity-75">{item.statusLabel}</span>
+        )}
       </span>
       {item.steps && (
         <span className="ml-auto shrink-0 font-semibold tabular-nums">
@@ -299,8 +346,10 @@ function DayCell({
               title={`Finalizar até este dia: ${item.title}`}
               className="flex items-start gap-1 rounded border border-dashed border-border px-1.5 py-1 text-left text-[11px] leading-tight text-text-secondary hover:bg-hover"
             >
-              <span className="shrink-0 font-semibold uppercase">Finalizar</span>
-              <span className="line-clamp-2">{item.title}</span>
+              <ItemTypeIcon item={item} />
+              <span className="line-clamp-2">
+                <span className="font-semibold uppercase">Finalizar</span> {item.title}
+              </span>
             </button>
           ) : (
             <ItemChip key={item.key} item={item} onOpen={() => onOpen(item)} />
@@ -358,15 +407,20 @@ export function ProjectCalendar({
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
 
+  // Dá para olhar só as datas de postagem ou só as de finalizar dos posts.
+  const [showPublishDates, setShowPublishDates] = useState(true);
+  const [showFinishDates, setShowFinishDates] = useState(true);
+
   const today = todayInputValue();
   const cells = buildMonthGrid(month, year);
 
   const byDate = new Map<string, ProjectItem[]>();
   const finishingByDate = new Map<string, ProjectItem[]>();
   for (const item of localItems) {
-    if (item.date) byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
+    const hidePublish = item.kind === "post" && !showPublishDates;
+    if (item.date && !hidePublish) byDate.set(item.date, [...(byDate.get(item.date) ?? []), item]);
     // Post já publicado ou cancelado não precisa mais de lembrete de finalização.
-    if (showFinishing && item.kind === "post" && item.finishedOn && !item.done) {
+    if (showFinishing && showFinishDates && item.kind === "post" && item.finishedOn && !item.done) {
       finishingByDate.set(item.finishedOn, [
         ...(finishingByDate.get(item.finishedOn) ?? []),
         item,
@@ -406,7 +460,7 @@ export function ProjectCalendar({
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -428,17 +482,38 @@ export function ProjectCalendar({
             {formatMonthYearBR(month, year)}
           </span>
         </div>
-        <p
-          className={cn(
-            "hidden items-center gap-1 text-[11px] text-text-secondary",
-            showFinishing && "sm:flex",
-          )}
-        >
-          <span className="rounded border border-dashed border-border px-1 text-[11px] font-semibold uppercase">
-            Finalizar
-          </span>
-          = dia em que o post precisa estar pronto
-        </p>
+        {showFinishing && (
+          <div
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary"
+            role="group"
+            aria-label="Datas dos posts"
+          >
+            <span>Datas dos posts:</span>
+            <label className="flex cursor-pointer items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={showPublishDates}
+                onChange={(e) => setShowPublishDates(e.target.checked)}
+                className="accent-accent"
+              />
+              Postagem
+            </label>
+            <label
+              className="flex cursor-pointer items-center gap-1.5"
+              title="Dia em que o post precisa estar pronto"
+            >
+              <input
+                type="checkbox"
+                checked={showFinishDates}
+                onChange={(e) => setShowFinishDates(e.target.checked)}
+                className="accent-accent"
+              />
+              <span className="rounded border border-dashed border-border px-1 text-[11px] font-semibold uppercase">
+                Finalizar
+              </span>
+            </label>
+          </div>
+        )}
       </div>
 
       <div className="md:hidden">

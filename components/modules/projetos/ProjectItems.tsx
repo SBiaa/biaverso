@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, FileText, ListTodo, Plus, Table2 } from "lucide-react";
+import { CalendarDays, ChevronRight, Plus, Table2 } from "lucide-react";
 import { AttentionBadge, Button, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { cn, formatDateBR, toDateInputValue, todayInputValue } from "@/lib/utils";
@@ -31,7 +31,7 @@ import {
   type TaskRecord,
 } from "@/components/modules/ace/ProductionTaskModal";
 import { ProductionTaskPanel } from "@/components/modules/ace/ProductionTaskPanel";
-import { ProjectCalendar, type ProjectItem } from "./ProjectCalendar";
+import { ItemTypeIcon, ProjectCalendar, type ProjectItem } from "./ProjectCalendar";
 
 type View = "tabela" | "calendario";
 type Filter = "tudo" | "task" | "post";
@@ -91,6 +91,8 @@ export function ProjectItems({
   const router = useRouter();
   const [view, setView] = useState<View>("tabela");
   const [filter, setFilter] = useState<Filter>("tudo");
+  // Formatos de post escolhidos (story, carrossel...); vazio = todos.
+  const [postTypes, setPostTypes] = useState<string[]>([]);
   // Na visão do negócio inteiro os itens de todas as clientes se misturam:
   // cada linha diz de quem é, e dá para ver uma clienta só. Dentro de um
   // projeto o cliente já é um só, então coluna e filtro somem.
@@ -135,6 +137,7 @@ export function ProjectItems({
       id: p.id,
       title: p.title,
       typeLabel: postTypeLabels[p.type] ?? p.type,
+      postType: p.type,
       statusLabel: contentStatusLabels[p.status] ?? p.status,
       statusColor: contentStatusColors[p.status] ?? "",
       date: dayOf(p.publishDate),
@@ -182,6 +185,26 @@ export function ProjectItems({
   const [showOldLate, setShowOldLate] = useState(false);
   const [showDone, setShowDone] = useState(false);
 
+  /** Passa no filtro de tipo (tarefa/post) e, se houver, no de formato do post. */
+  function matches(i: ProjectItem) {
+    if (filter !== "tudo" && i.kind !== filter) return false;
+    if (postTypes.length > 0 && i.kind === "post") return postTypes.includes(i.postType ?? "");
+    // Com formato escolhido em "Tudo", as tarefas continuam; em "Posts" já saíram.
+    return true;
+  }
+
+  // Formatos que existem na lista, na ordem dos rótulos, com quantos há de cada.
+  const typeChoices = Object.keys(postTypeLabels)
+    .map((type) => ({
+      type,
+      count: shownItems.filter((i) => i.kind === "post" && i.postType === type).length,
+    }))
+    .filter((c) => c.count > 0);
+
+  function togglePostType(type: string) {
+    setPostTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+  }
+
   // A tabela em blocos: o que atrasou há pouco vem primeiro (o mais recente no
   // topo), depois o que vence, e o que atrasou há mais de 30 dias e o que já
   // foi feito ficam recolhidos — senão meses de atraso enterram o que importa.
@@ -195,7 +218,7 @@ export function ProjectItems({
       a.date === b.date ? byTitle(a, b) : (a.date ?? "") < (b.date ?? "") ? -1 : 1;
     const desc = (a: ProjectItem, b: ProjectItem) => (a.date === b.date ? byTitle(a, b) : -asc(a, b));
 
-    const visible = shownItems.filter((i) => filter === "tudo" || i.kind === filter);
+    const visible = shownItems.filter(matches);
     const pending = visible.filter((i) => !i.done);
 
     return {
@@ -211,7 +234,8 @@ export function ProjectItems({
           return da === db ? byTitle(a, b) : da < db ? 1 : -1;
         }),
     };
-  }, [shownItems, filter, today]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownItems, filter, postTypes, today]);
 
   const rowCount = Object.values(sections).reduce((n, s) => n + s.length, 0);
 
@@ -294,7 +318,6 @@ export function ProjectItems({
 
   function renderRow(item: ProjectItem) {
     const late = !item.done && !item.missed && item.date !== null && item.date < today;
-    const Icon = item.kind === "post" ? FileText : ListTodo;
     return (
       <tr
         key={item.key}
@@ -303,7 +326,7 @@ export function ProjectItems({
       >
         <td className="py-2 pr-3 align-top">
           <span className="flex items-start gap-2">
-            <Icon size={14} className="mt-0.5 shrink-0 text-text-secondary" />
+            <ItemTypeIcon item={item} size={14} className="mt-0.5 shrink-0 text-text-secondary" />
             <span
               className={cn(
                 "text-text-primary",
@@ -464,6 +487,44 @@ export function ProjectItems({
         </div>
       </div>
 
+      {filter !== "task" && typeChoices.length > 1 && (
+        <div
+          className="-mt-2 flex flex-wrap items-center gap-1.5"
+          role="group"
+          aria-label="Filtrar por formato do post"
+        >
+          {typeChoices.map(({ type, count: n }) => {
+            const on = postTypes.includes(type);
+            return (
+              <button
+                key={type}
+                type="button"
+                onClick={() => togglePostType(type)}
+                aria-pressed={on}
+                className={cn(
+                  "flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                  on
+                    ? "border-accent bg-accent/10 text-accent-ink"
+                    : "border-border text-text-secondary hover:text-text-primary",
+                )}
+              >
+                <ItemTypeIcon item={{ kind: "post", postType: type }} size={12} className="shrink-0" />
+                {postTypeLabels[type]} · {n}
+              </button>
+            );
+          })}
+          {postTypes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setPostTypes([])}
+              className="px-1.5 py-1 text-xs text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
+            >
+              Limpar
+            </button>
+          )}
+        </div>
+      )}
+
       {view === "tabela" ? (
         rowCount === 0 ? (
           <p className="py-2 text-sm text-text-secondary">
@@ -542,7 +603,7 @@ export function ProjectItems({
         )
       ) : (
         <ProjectCalendar
-          items={shownItems.filter((i) => filter === "tudo" || i.kind === filter)}
+          items={shownItems.filter(matches)}
           initialMonth={initialMonth}
           onOpen={open}
           onAdd={(kind, date) => setCreating({ kind, date })}

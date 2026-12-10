@@ -223,6 +223,7 @@ export async function getProjectsCalendarItems(
       id: p.id,
       title: p.title,
       typeLabel: postTypeLabels[p.type] ?? p.type,
+      postType: p.type,
       statusLabel: contentStatusLabels[p.status] ?? p.status,
       statusColor: contentStatusColors[p.status] ?? "",
       date: day(p.publishDate),
