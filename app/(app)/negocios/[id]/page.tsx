@@ -45,7 +45,6 @@ import {
   buildBusinessTabs,
   resolveTab,
   OVERVIEW_TAB,
-  type BusinessTab,
 } from "@/lib/business-modules";
 import type { ModuleType } from "@/app/generated/prisma/client";
 import { BusinessOverviewTab } from "@/components/modules/negocios/BusinessOverviewTab";
@@ -140,7 +139,6 @@ export default async function BusinessDetailPage({
             id={id}
             sp={sp}
             tab={tab}
-            tabs={tabs}
             activeModules={business.modules.filter((m) => m.active).map((m) => m.module)}
             shared={shared}
           />
@@ -212,14 +210,12 @@ async function BusinessTabContent({
   id,
   sp,
   tab,
-  tabs,
   activeModules,
   shared,
 }: {
   id: string;
   sp: Awaited<SearchParams>;
   tab: string | null;
-  tabs: BusinessTab[];
   activeModules: ModuleType[];
   shared: ReturnType<typeof loadSharedData>;
 }) {
@@ -261,6 +257,7 @@ async function BusinessTabContent({
               <CardTitle className="mb-3">Tarefas e posts</CardTitle>
               <ProjectItems
                 businessId={id}
+                compact
                 posts={allPosts.map(toPostRecord)}
                 tasks={allTasks.map(toTaskRecord)}
                 clients={clients}
@@ -272,7 +269,7 @@ async function BusinessTabContent({
         overview={overview}
         // Só os que estão rolando — concluído e cancelado enchem a home.
         projects={projectCards.filter((p) => p.status === "EM_ANDAMENTO")}
-        tabs={tabs.filter((t) => t.key !== OVERVIEW_TAB)}
+        clientColors={Object.fromEntries(clients.map((c) => [c.id, c.color]))}
       />
     );
   } else if (tab === "clientes") {

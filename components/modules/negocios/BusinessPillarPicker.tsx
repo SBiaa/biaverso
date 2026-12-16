@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check } from "lucide-react";
 import { ErrorNote, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
@@ -89,13 +90,19 @@ export function BusinessPillarPicker({
                   : "border-border text-text-secondary hover:bg-hover",
               )}
             >
-              <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+              {on ? (
+                <Check size={12} className="shrink-0" />
+              ) : (
+                <span className="size-2 rounded-full" style={{ backgroundColor: p.color }} />
+              )}
               {p.name}
             </button>
           );
         })}
       </div>
-      <p className="text-xs text-text-secondary">Pode marcar mais de um.</p>
+      <p className="text-xs text-text-secondary">
+        Pode marcar mais de um. Os marcados ficam com ✓; clique de novo para tirar.
+      </p>
       <ErrorNote message={error} />
     </div>
   );

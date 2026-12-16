@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronRight, Plus, Table2 } from "lucide-react";
-import { AttentionBadge, Button, notify } from "@/components/ui";
+import { CalendarDays, ChevronDown, ChevronRight, Plus, Table2 } from "lucide-react";
+import { AttentionBadge, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { cn, formatDateBR, toDateInputValue, todayInputValue } from "@/lib/utils";
 import { getClientColor } from "@/lib/client-visuals";
@@ -45,6 +45,9 @@ const FILTERS: { id: Filter; label: string }[] = [
 /** A partir de quantos dias de atraso o item vai para o bloco recolhido. */
 const OLD_LATE_DAYS = 30;
 
+/** No modo resumido, até quantos dias à frente entra em "Próximos". */
+const COMPACT_DAYS_AHEAD = 7;
+
 const dayOf =(iso: string | null) => (iso ? toDateInputValue(iso) : null);
 
 /** O que muda numa linha editada direto na tabela, antes do servidor confirmar. */
@@ -74,8 +77,15 @@ export function ProjectItems({
   tasks,
   clients,
   projectOptions,
+  compact = false,
 }: {
   businessId: string;
+  /**
+   * Visão geral do negócio: abre mostrando só o que pede ação agora (atrasados
+   * e os próximos 7 dias), com "Ver tudo" para a tabela completa. A tabela
+   * inteira, com 200 itens, empurrava o resto da home para baixo.
+   */
+  compact?: boolean;
   /** Ausente na visão do negócio inteiro: o modal escolhe o projeto. */
   projectId?: string;
   /** Null = projeto interno do negócio; ausente = visão do negócio inteiro. */
@@ -89,6 +99,8 @@ export function ProjectItems({
   projectOptions: ProjectOption[];
 }) {
   const router = useRouter();
+  const [expanded, setExpanded] = useState(!compact);
+  const summaryOnly = compact && !expanded;
   const [view, setView] = useState<View>("tabela");
   const [filter, setFilter] = useState<Filter>("tudo");
   // Formatos de post escolhidos (story, carrossel...); vazio = todos.
@@ -239,9 +251,30 @@ export function ProjectItems({
 
   const rowCount = Object.values(sections).reduce((n, s) => n + s.length, 0);
 
+  // Modo resumido: sem filtros, todo atraso (não só os 30 dias) e a semana que
+  // vem. Prazo perdido fica fora, como no número de atrasados lá de cima.
+  const summary = useMemo(() => {
+    const ahead = new Date(`${today}T00:00:00Z`);
+    ahead.setUTCDate(ahead.getUTCDate() + COMPACT_DAYS_AHEAD);
+    const aheadDay = ahead.toISOString().slice(0, 10);
+    const byDate = (a: ProjectItem, b: ProjectItem) =>
+      a.date === b.date
+        ? a.title.localeCompare(b.title, "pt-BR")
+        : (a.date ?? "") < (b.date ?? "")
+          ? -1
+          : 1;
+    const pending = shownItems.filter((i) => !i.done && !i.missed && i.date);
+    return {
+      late: pending.filter((i) => i.date! < today).sort((a, b) => -byDate(a, b)),
+      week: pending.filter((i) => i.date! >= today && i.date! <= aheadDay).sort(byDate),
+    };
+  }, [shownItems, today]);
+
   const count = (f: Filter) => shownItems.filter((i) => f === "tudo" || i.kind === f).length;
-  const openCount = shownItems.filter((i) => !i.done).length;
-  const doneCount = shownItems.length - openCount;
+  // "Em aberto" é o que ainda dá para fazer: prazo perdido tem conta própria,
+  // como nos números da visão geral — antes a mesma tela mostrava três totais.
+  const openCount = shownItems.filter((i) => !i.done && !i.missed).length;
+  const doneCount = shownItems.filter((i) => i.done).length;
   const lateCount = shownItems.filter(
     (i) => !i.done && !i.missed && i.date && i.date < today,
   ).length;
@@ -388,8 +421,61 @@ export function ProjectItems({
     );
   }
 
+  const newMenu = <NewItemMenu onPick={(kind) => setCreating({ kind, date: null })} />;
+
+  const tableHead = (
+    <thead>
+      <tr className="text-left text-xs font-medium text-text-secondary">
+        <th scope="col" className="pb-2 pr-3 font-medium">
+          Título
+        </th>
+        {showClient && (
+          <th scope="col" className="pb-2 pr-3 font-medium">
+            Cliente
+          </th>
+        )}
+        <th scope="col" className="pb-2 pr-3 font-medium">
+          Tipo
+        </th>
+        <th scope="col" className="pb-2 pr-3 font-medium">
+          Status
+        </th>
+        <th scope="col" className="pb-2 pr-3 font-medium">
+          Publicação / prazo
+        </th>
+        <th scope="col" className="pb-2 font-medium">
+          Finalização
+        </th>
+      </tr>
+    </thead>
+  );
+
   return (
     <div className="flex flex-col gap-4">
+      {summaryOnly ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex flex-wrap items-center gap-x-3 text-xs text-text-secondary">
+            {summary.late.length > 0 && (
+              <span className="font-medium text-danger">
+                {summary.late.length} {summary.late.length === 1 ? "atrasado" : "atrasados"}
+              </span>
+            )}
+            <span>
+              {summary.week.length} nos próximos {COMPACT_DAYS_AHEAD} dias
+            </span>
+          </p>
+          <div className="flex items-center gap-2">
+            {newMenu}
+            <button
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-hover hover:text-text-primary"
+            >
+              Ver tudo · {items.length}
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="flex gap-1.5" role="group" aria-label="Filtrar">
@@ -468,26 +554,21 @@ export function ProjectItems({
               </button>
             ))}
           </div>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setCreating({ kind: "task", date: null })}
-          >
-            <Plus size={14} />
-            Nova tarefa
-          </Button>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={() => setCreating({ kind: "post", date: null })}
-          >
-            <Plus size={14} />
-            Novo post
-          </Button>
+          {newMenu}
+          {compact && (
+            <button
+              type="button"
+              onClick={() => setExpanded(false)}
+              className="rounded-md border border-border px-2.5 py-1.5 text-xs font-medium text-text-secondary hover:bg-hover hover:text-text-primary"
+            >
+              Só o urgente
+            </button>
+          )}
         </div>
       </div>
+      )}
 
-      {filter !== "task" && typeChoices.length > 1 && (
+      {!summaryOnly && filter !== "task" && typeChoices.length > 1 && (
         <div
           className="-mt-2 flex flex-wrap items-center gap-1.5"
           role="group"
@@ -525,7 +606,32 @@ export function ProjectItems({
         </div>
       )}
 
-      {view === "tabela" ? (
+      {summaryOnly ? (
+        summary.late.length + summary.week.length === 0 ? (
+          <p className="py-2 text-sm text-text-secondary">
+            Nada atrasado nem vencendo nos próximos {COMPACT_DAYS_AHEAD} dias.
+          </p>
+        ) : (
+          <div className="-mx-1 overflow-x-auto px-1">
+            <table className="w-full min-w-[40rem] border-collapse text-sm">
+              {tableHead}
+              <ItemSection
+                label="Atrasados"
+                tone="late"
+                items={summary.late}
+                renderRow={renderRow}
+                columns={showClient ? 6 : 5}
+              />
+              <ItemSection
+                label={`Próximos ${COMPACT_DAYS_AHEAD} dias`}
+                items={summary.week}
+                renderRow={renderRow}
+                columns={showClient ? 6 : 5}
+              />
+            </table>
+          </div>
+        )
+      ) : view === "tabela" ? (
         rowCount === 0 ? (
           <p className="py-2 text-sm text-text-secondary">
             {items.length === 0
@@ -539,30 +645,7 @@ export function ProjectItems({
           // espremer o título.
           <div className="-mx-1 overflow-x-auto px-1">
             <table className="w-full min-w-[40rem] border-collapse text-sm">
-              <thead>
-                <tr className="text-left text-xs font-medium text-text-secondary">
-                  <th scope="col" className="pb-2 pr-3 font-medium">
-                    Título
-                  </th>
-                  {showClient && (
-                    <th scope="col" className="pb-2 pr-3 font-medium">
-                      Cliente
-                    </th>
-                  )}
-                  <th scope="col" className="pb-2 pr-3 font-medium">
-                    Tipo
-                  </th>
-                  <th scope="col" className="pb-2 pr-3 font-medium">
-                    Status
-                  </th>
-                  <th scope="col" className="pb-2 pr-3 font-medium">
-                    Publicação / prazo
-                  </th>
-                  <th scope="col" className="pb-2 font-medium">
-                    Finalização
-                  </th>
-                </tr>
-              </thead>
+              {tableHead}
               <ItemSection
                 label={`Atrasados · últimos ${OLD_LATE_DAYS} dias`}
                 tone="late"
@@ -644,6 +727,81 @@ export function ProjectItems({
       )}
       {editingTask && (
         <ProductionTaskPanel taskId={editingTask.id} onClose={() => setEditingTask(null)} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * "+ Novo" pequeno, do tamanho do seletor Tabela/Calendário, que abre Tarefa ou
+ * Post. Eram dois botões grandes lado a lado, mais altos que o resto da barra.
+ */
+function NewItemMenu({ onPick }: { onPick: (kind: "task" | "post") => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function close(e: MouseEvent | KeyboardEvent) {
+      if (e instanceof KeyboardEvent) {
+        if (e.key === "Escape") setOpen(false);
+      } else if (!ref.current?.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  function pick(kind: "task" | "post") {
+    setOpen(false);
+    onPick(kind);
+  }
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-1 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-accent-contrast hover:bg-accent/90"
+      >
+        <Plus size={13} />
+        Novo
+        <ChevronDown size={12} className={cn("transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 z-20 mt-1 flex min-w-36 flex-col overflow-hidden rounded-lg border border-border bg-surface py-1 shadow-lg"
+        >
+          {(
+            [
+              { kind: "task", label: "Tarefa" },
+              { kind: "post", label: "Post" },
+            ] as const
+          ).map(({ kind, label }) => (
+            <button
+              key={kind}
+              type="button"
+              role="menuitem"
+              onClick={() => pick(kind)}
+              className="flex items-center gap-2 px-3 py-2 text-left text-sm text-text-primary hover:bg-hover"
+            >
+              <ItemTypeIcon
+                item={{ kind }}
+                size={14}
+                className="shrink-0 text-text-secondary"
+              />
+              {label}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );

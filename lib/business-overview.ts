@@ -44,30 +44,39 @@ export type BusinessOverview = {
     date: string;
     category: string;
   }[];
-  /** Tarefas de produção feitas × em aberto (prazo perdido conta como aberta). */
-  taskTotals: { done: number; open: number } | null;
   vision: BusinessVision;
 };
 
-/** O negócio dentro da Central de Visão: pilares → objetivos → metas. */
+/** Meta metrificada ligada ao negócio, pronta para a barra de progresso. */
+export type BusinessMeasuredGoal = {
+  id: string;
+  title: string;
+  targetValue: number | null;
+  currentValue: number;
+  progress: number;
+  unit: string | null;
+  target: string | null;
+  deadline: string | null;
+  status: string;
+};
+
+/**
+ * O negócio dentro da Central de Visão: pilar → objetivo → metas.
+ *
+ * Só entram os objetivos que têm meta ligada a ESTE negócio. Antes vinham
+ * todos os objetivos do pilar, e "Atingir reserva de emergência" aparecia na
+ * página da Ace só porque os dois moram no pilar Financeiro.
+ */
 export type BusinessVision = {
+  /** Pilares escolhidos para o negócio (o seletor parte deles). */
+  pillarIds: string[];
   pillars: {
     id: string;
     name: string;
     color: string;
-    conceptualGoals: { id: string; title: string }[];
-  }[];
-  measuredGoals: {
-    id: string;
-    title: string;
-    conceptualGoal: string;
-    targetValue: number | null;
-    currentValue: number;
-    progress: number;
-    unit: string | null;
-    target: string | null;
-    deadline: string | null;
-    status: string;
+    /** O pilar não está entre os do negócio, mas tem meta ligada a ele. */
+    linked: boolean;
+    objectives: { id: string; title: string; goals: BusinessMeasuredGoal[] }[];
   }[];
 };
 
@@ -78,16 +87,7 @@ async function getBusinessVision(businessId: string): Promise<BusinessVision> {
       select: {
         pillars: {
           orderBy: { order: "asc" },
-          select: {
-            id: true,
-            name: true,
-            color: true,
-            conceptualGoals: {
-              where: { status: { notIn: ["CANCELADO", "CONCLUIDO"] } },
-              select: { id: true, title: true },
-              orderBy: { createdAt: "asc" },
-            },
-          },
+          select: { id: true, name: true, color: true },
         },
       },
     }),
@@ -104,18 +104,42 @@ async function getBusinessVision(businessId: string): Promise<BusinessVision> {
         target: true,
         deadline: true,
         status: true,
-        conceptualGoal: { select: { title: true } },
+        conceptualGoal: {
+          select: {
+            id: true,
+            title: true,
+            pillar: { select: { id: true, name: true, color: true } },
+          },
+        },
       },
     }),
   ]);
 
+  const businessPillars = business?.pillars ?? [];
+  const pillars = new Map<string, BusinessVision["pillars"][number]>(
+    businessPillars.map((p) => [p.id, { ...p, linked: true, objectives: [] }]),
+  );
+
+  for (const { conceptualGoal: objective, ...goal } of measuredGoals) {
+    const { pillar } = objective;
+    let entry = pillars.get(pillar.id);
+    if (!entry) {
+      // Meta ligada ao negócio num pilar que o negócio não marcou: aparece
+      // mesmo assim (no fim), senão a meta some da página.
+      entry = { ...pillar, linked: false, objectives: [] };
+      pillars.set(pillar.id, entry);
+    }
+    let group = entry.objectives.find((o) => o.id === objective.id);
+    if (!group) {
+      group = { id: objective.id, title: objective.title, goals: [] };
+      entry.objectives.push(group);
+    }
+    group.goals.push({ ...goal, deadline: goal.deadline ? goal.deadline.toISOString() : null });
+  }
+
   return {
-    pillars: business?.pillars ?? [],
-    measuredGoals: measuredGoals.map((g) => ({
-      ...g,
-      conceptualGoal: g.conceptualGoal.title,
-      deadline: g.deadline ? g.deadline.toISOString() : null,
-    })),
+    pillarIds: businessPillars.map((p) => p.id),
+    pillars: [...pillars.values()],
   };
 }
 
@@ -138,7 +162,6 @@ export async function getBusinessOverview(
     entradas,
     saidas,
     recentTransactions,
-    doneTasks,
     vision,
   ] = await Promise.all([
     has("PROJETOS")
@@ -211,9 +234,6 @@ export async function getBusinessOverview(
             category: true,
           },
         })
-      : null,
-    has("PRODUCAO")
-      ? prisma.productionTask.count({ where: { businessId, status: "CONCLUIDO" } })
       : null,
     getBusinessVision(businessId),
   ]);
@@ -300,8 +320,6 @@ export async function getBusinessOverview(
       date: t.date.toISOString(),
       category: t.category,
     })),
-    taskTotals:
-      tasks !== null && doneTasks !== null ? { done: doneTasks, open: tasks.length } : null,
     vision,
   };
 }
