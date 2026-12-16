@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ChevronDown, ChevronRight, Plus, Table2 } from "lucide-react";
+import { CalendarDays, ChevronDown, ChevronRight, Hourglass, Plus, Table2 } from "lucide-react";
 import { AttentionBadge, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { cn, formatDateBR, toDateInputValue, todayInputValue } from "@/lib/utils";
@@ -32,6 +32,7 @@ import {
 } from "@/components/modules/ace/ProductionTaskModal";
 import { ProductionTaskPanel } from "@/components/modules/ace/ProductionTaskPanel";
 import { ItemTypeIcon, ProjectCalendar, type ProjectItem } from "./ProjectCalendar";
+import { CountdownModal } from "./CountdownModal";
 
 type View = "tabela" | "calendario";
 type Filter = "tudo" | "task" | "post";
@@ -115,6 +116,7 @@ export function ProjectItems({
     kind: "post" | "task";
     date: string | null;
   } | null>(null);
+  const [countingDown, setCountingDown] = useState(false);
   const [editingPost, setEditingPost] = useState<PostRecord | null>(null);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
 
@@ -421,7 +423,13 @@ export function ProjectItems({
     );
   }
 
-  const newMenu = <NewItemMenu onPick={(kind) => setCreating({ kind, date: null })} />;
+  const newMenu = (
+    <NewItemMenu
+      onPick={(kind) => setCreating({ kind, date: null })}
+      // Contagem regressiva só dentro de um projeto: as tarefas nascem nele.
+      onCountdown={projectId ? () => setCountingDown(true) : undefined}
+    />
+  );
 
   const tableHead = (
     <thead>
@@ -716,6 +724,9 @@ export function ProjectItems({
           onClose={() => setCreating(null)}
         />
       )}
+      {countingDown && projectId && (
+        <CountdownModal projectId={projectId} onClose={() => setCountingDown(false)} />
+      )}
       {editingPost && (
         <ContentPostModal
           businessId={businessId}
@@ -736,7 +747,14 @@ export function ProjectItems({
  * "+ Novo" pequeno, do tamanho do seletor Tabela/Calendário, que abre Tarefa ou
  * Post. Eram dois botões grandes lado a lado, mais altos que o resto da barra.
  */
-function NewItemMenu({ onPick }: { onPick: (kind: "task" | "post") => void }) {
+function NewItemMenu({
+  onPick,
+  onCountdown,
+}: {
+  onPick: (kind: "task" | "post") => void;
+  /** Ausente fora de um projeto: a contagem cria tarefas no projeto. */
+  onCountdown?: () => void;
+}) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -801,6 +819,20 @@ function NewItemMenu({ onPick }: { onPick: (kind: "task" | "post") => void }) {
               {label}
             </button>
           ))}
+          {onCountdown && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onCountdown();
+              }}
+              className="flex items-center gap-2 border-t border-border px-3 py-2 text-left text-sm text-text-primary hover:bg-hover"
+            >
+              <Hourglass size={14} className="shrink-0 text-text-secondary" />
+              Contagem regressiva
+            </button>
+          )}
         </div>
       )}
     </div>

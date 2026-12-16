@@ -505,6 +505,26 @@ export const projectTaskCreateSchema = z.object({
   dueDate: dateOnly.nullish(),
 });
 
+/**
+ * Contagem regressiva de lançamento: as tarefas já vêm calculadas (e talvez
+ * ajustadas) pela modal; aqui só se grava. `label` e `date` vão para a
+ * descrição de cada tarefa, para saber de qual celebração ela é.
+ */
+export const projectCountdownSchema = z.object({
+  label: text,
+  date: dateOnly,
+  tasks: z
+    .array(
+      z.object({
+        title: text,
+        dueDate: dateOnly,
+        type: z.enum(E.ProductionType),
+      }),
+    )
+    .min(1)
+    .max(30),
+});
+
 // ------------------------------------------------- documentos do projeto
 export const projectDocumentCreateSchema = z.object({
   title: text,
