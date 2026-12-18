@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, ErrorNote, Field, fieldClass, Modal, ModalActions, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
 import { toDateInputValue } from "@/lib/utils";
@@ -33,6 +33,7 @@ export function WorkTaskEditModal({
   levels: givenLevels,
   onSaved,
   onClose,
+  children,
 }: {
   task: EditableWorkTask;
   /** Rota PATCH da tarefa, ex.: `/api/collection-tasks/abc`. */
@@ -42,6 +43,8 @@ export function WorkTaskEditModal({
   levels?: PriorityLevelDTO[];
   onSaved: (change: WorkTaskChange) => void;
   onClose: () => void;
+  /** Extra no fim do formulário (ex.: os passos da tarefa). Salva sozinho. */
+  children?: ReactNode;
 }) {
   const fetched = usePriorityLevels(givenLevels !== undefined);
   const levels = givenLevels ?? fetched;
@@ -106,6 +109,7 @@ export function WorkTaskEditModal({
         <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} className={fieldClass} />
       </Field>
       <WorkPlanFields value={plan} onChange={setPlan} levels={levels} />
+      {children}
 
       <ErrorNote message={error} />
       <ModalActions>

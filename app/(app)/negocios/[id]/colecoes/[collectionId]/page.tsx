@@ -39,7 +39,15 @@ export default async function CollectionDetailPage({
           include: { product: { include: { costItems: costItemsQuery } } },
         },
         orders: { orderBy: { orderDate: "desc" } },
-        tasks: { orderBy: [{ order: "asc" }, { createdAt: "asc" }] },
+        tasks: {
+          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          include: {
+            subtasks: {
+              orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+              select: { id: true, title: true, done: true },
+            },
+          },
+        },
       },
     }),
     getUserSettings(),
@@ -195,6 +203,7 @@ export default async function CollectionDetailPage({
             estimateMinutes: t.estimateMinutes,
             scheduledDate: t.scheduledDate ? t.scheduledDate.toISOString() : null,
             progress: t.progress,
+            subtasks: t.subtasks,
           }))}
         />
 
