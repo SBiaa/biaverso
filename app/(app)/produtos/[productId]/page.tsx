@@ -7,8 +7,17 @@ import { ProductHeader } from "@/components/modules/produtos/ProductHeader";
 import { ProductCostEditor } from "@/components/modules/produtos/ProductCostEditor";
 import { ProductPricingPanel } from "@/components/modules/produtos/ProductPricingPanel";
 import { getUserSettings } from "@/lib/settings";
-import { costItemsQuery, effectivePrice } from "@/lib/produtos";
+import {
+  buildCostBreakdown,
+  costItemsQuery,
+  effectivePrice,
+  hasCostData,
+  marginAt,
+  marginTone,
+  sumByColor,
+} from "@/lib/produtos";
 import { formatCurrencyBRL } from "@/lib/utils";
+import { ColorDot } from "@/components/modules/produtos/ColorDot";
 import { getActiveBusinesses } from "@/lib/businesses";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +35,7 @@ export default async function ProdutoDetailPage({
       include: {
         business: { select: { name: true } },
         costItems: costItemsQuery,
+        colors: { orderBy: { order: "asc" } },
         collectionItems: {
           orderBy: { createdAt: "desc" },
           include: {
@@ -50,7 +60,7 @@ export default async function ProdutoDetailPage({
   // hoje. Pedido cancelado fica de fora: não foi venda.
   const sold = await prisma.orderItem.findMany({
     where: { productId, order: { status: { not: "CANCELADO" } } },
-    select: { quantity: true, unitPrice: true, unitCost: true },
+    select: { quantity: true, unitPrice: true, unitCost: true, colorName: true, colorHex: true },
   });
   const sales = sold.reduce(
     (acc, item) => {
@@ -61,6 +71,15 @@ export default async function ProdutoDetailPage({
     },
     { units: 0, revenue: 0, profit: 0 },
   );
+
+  // Por cor: o que foi gravado em cada item do pedido, não as cores de hoje —
+  // uma cor apagada do produto continua contando nas vendas que teve.
+  const byColor = sumByColor(sold).sort((a, b) => b.quantity - a.quantity);
+  const showByColor = byColor.some((group) => group.name);
+
+  const targetMargin = product.targetMargin ?? settings.targetMargin;
+  const breakdown = buildCostBreakdown(product.costItems, { hourlyRate: settings.hourlyRate });
+  const margin = hasCostData(product.costItems) ? marginAt(breakdown, product.basePrice) : null;
 
   const categories = categoryRows
     .map((row) => row.category)
@@ -81,9 +100,23 @@ export default async function ProdutoDetailPage({
         </Link>
 
         <ProductHeader
+          key={product.id}
           businesses={businesses}
           categories={categories}
-          businessName={product.business?.name ?? null}
+          colors={product.colors.map((c) => ({
+            id: c.id,
+            name: c.name,
+            hex: c.hex,
+            imageUrl: c.imageUrl,
+          }))}
+          summary={{
+            price: product.basePrice,
+            margin,
+            targetMargin,
+            marginTone: marginTone(margin, targetMargin),
+            unitsSold: sales.units,
+            collections: product.collectionItems.length,
+          }}
           product={{
             id: product.id,
             name: product.name,
@@ -98,13 +131,15 @@ export default async function ProdutoDetailPage({
           }}
         />
 
-        <ProductPricingPanel
-          productId={product.id}
-          costItems={product.costItems}
-          basePrice={product.basePrice}
-          targetMargin={product.targetMargin ?? settings.targetMargin}
-          hourlyRate={settings.hourlyRate}
-        />
+        <div id="preco" className="scroll-mt-20">
+          <ProductPricingPanel
+            productId={product.id}
+            costItems={product.costItems}
+            basePrice={product.basePrice}
+            targetMargin={targetMargin}
+            hourlyRate={settings.hourlyRate}
+          />
+        </div>
 
         <ProductCostEditor
           productId={product.id}
@@ -120,7 +155,7 @@ export default async function ProdutoDetailPage({
         />
 
         {sales.units > 0 && (
-          <Card className="flex flex-col gap-2">
+          <Card id="vendas" className="flex scroll-mt-20 flex-col gap-2">
             <CardTitle>Vendas</CardTitle>
             <div className="grid grid-cols-3 gap-3">
               <div>
@@ -143,10 +178,45 @@ export default async function ProdutoDetailPage({
             <p className="text-xs text-text-secondary">
               Pelos preços congelados em cada pedido, não pelo preço de hoje.
             </p>
+
+            {showByColor && (
+              <div className="mt-2 flex flex-col gap-2 border-t border-border pt-3">
+                <p className="text-xs font-medium text-text-secondary">Por cor</p>
+                <div className="flex h-3 overflow-hidden rounded-full border border-border">
+                  {byColor.map((group) => (
+                    <span
+                      key={group.name ?? "sem-cor"}
+                      title={`${group.name ?? "Sem cor definida"}: ${group.quantity}`}
+                      className={group.hex ? undefined : "bg-hover"}
+                      style={{
+                        width: `${(group.quantity / sales.units) * 100}%`,
+                        backgroundColor: group.hex ?? undefined,
+                      }}
+                    />
+                  ))}
+                </div>
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5">
+                  {byColor.map((group) => (
+                    <li
+                      key={group.name ?? "sem-cor"}
+                      className="flex items-center gap-1.5 text-sm text-text-primary"
+                    >
+                      <ColorDot hex={group.hex} size={10} />
+                      <span className={group.name ? undefined : "text-text-secondary"}>
+                        {group.name ?? "Sem cor definida"}
+                      </span>
+                      <span className="text-text-secondary">
+                        {group.quantity} · {Math.round((group.quantity / sales.units) * 100)}%
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </Card>
         )}
 
-        <Card className="flex flex-col gap-3">
+        <Card id="onde" className="flex scroll-mt-20 flex-col gap-3">
           <CardTitle>Onde este produto está</CardTitle>
           {product.collectionItems.length === 0 ? (
             <p className="text-sm text-text-secondary">

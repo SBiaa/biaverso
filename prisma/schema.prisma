@@ -1488,6 +1488,10 @@ model OrderItem {
   quantity  Int      @default(1)
   unitPrice Float
   unitCost  Float    @default(0)
+  // A cor escolhida, congelada como o nome e o preço. Nula = produto sem cores
+  // ou cor ainda a definir.
+  colorName String?
+  colorHex  String?
   notes     String?
   createdAt DateTime @default(now())
 
@@ -1622,9 +1626,29 @@ model Product {
   costItems       ProductCostItem[]
   collectionItems CollectionProduct[]
   orderItems      OrderItem[]
+  colors          ProductColor[]
 
   @@index([active, name])
   @@index([businessId])
+}
+
+// As cores em que o produto existe: caneca branca, preta, rosa. Cada uma pode
+// ter a própria foto. O pedido copia nome e código da cor escolhida para o
+// item (ver OrderItem), então renomear ou apagar uma cor aqui não muda pedido
+// antigo nenhum.
+model ProductColor {
+  id        String   @id @default(cuid())
+  name      String
+  // Código da cor (#rrggbb), para a bolinha.
+  hex       String
+  imageUrl  String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, order])
 }
 
 // BIBLIOTECA DE INSUMOS

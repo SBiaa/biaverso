@@ -49,6 +49,7 @@ export default async function ProdutosPage({
         include: {
           business: { select: { name: true } },
           costItems: costItemsQuery,
+          colors: { select: { name: true, hex: true }, orderBy: { order: "asc" } },
           _count: { select: { collectionItems: true } },
         },
       }),
@@ -156,6 +157,7 @@ export default async function ProdutosPage({
                   businessName: product.business?.name ?? null,
                   costItems: product.costItems,
                   usageCount: product._count.collectionItems,
+                  colors: product.colors,
                 }}
               />
             ))}

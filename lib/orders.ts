@@ -11,18 +11,23 @@ type ItemInput = {
   quantity: number;
   unitPrice: number;
   unitCost: number;
+  colorName?: string | null;
+  colorHex?: string | null;
   notes?: string | null;
   productId?: string | null;
   collectionProductId?: string | null;
 };
 
 /** Só os campos que a linha do pedido guarda — o resto vem do formulário. */
-function toCreateData(item: ItemInput) {
+export function toCreateData(item: ItemInput) {
   return {
     name: item.name,
     quantity: item.quantity,
     unitPrice: item.unitPrice,
     unitCost: item.unitCost,
+    // Cor sem nome não diz nada a quem vai produzir: vai as duas ou nenhuma.
+    colorName: item.colorName ? item.colorName : null,
+    colorHex: item.colorName ? (item.colorHex ?? null) : null,
     notes: item.notes ?? null,
     productId: item.productId ?? null,
     collectionProductId: item.collectionProductId ?? null,

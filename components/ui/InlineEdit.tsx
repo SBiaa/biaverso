@@ -26,6 +26,8 @@ export function InlineEdit({
   /** Impede a edição sem esconder o texto (uma tarefa já concluída). */
   disabled = false,
   multiline = false,
+  allowEmpty = false,
+  wrap = false,
 }: {
   value: string;
   onSave: (next: string) => Promise<unknown>;
@@ -35,6 +37,10 @@ export function InlineEdit({
   inputClassName?: string;
   disabled?: boolean;
   multiline?: boolean;
+  /** Apagar tudo grava vazio, em vez de voltar ao texto anterior (uma descrição). */
+  allowEmpty?: boolean;
+  /** Mostra o texto inteiro, quebrando linha, em vez de cortar com reticências. */
+  wrap?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -65,7 +71,7 @@ export function InlineEdit({
     const next = draft.trim();
     // Vazio volta ao que era: uma lista cheia de linhas sem nome é pior do que
     // não ter deixado apagar.
-    if (!next || next === value) {
+    if ((!next && !allowEmpty) || next === value) {
       setEditing(false);
       setDraft(value);
       return;
@@ -92,7 +98,8 @@ export function InlineEdit({
         disabled={disabled}
         aria-label={ariaLabel ? `${ariaLabel}: ${value}` : undefined}
         className={cn(
-          "-mx-1 max-w-full truncate rounded px-1 text-left transition-colors",
+          "-mx-1 max-w-full rounded px-1 text-left transition-colors",
+          wrap ? "whitespace-pre-wrap break-words" : "truncate",
           // O realce só no hover: uma lista onde toda linha parece um campo
           // de formulário fica mais barulhenta do que uma que parece texto.
           !disabled && "hover:bg-hover",

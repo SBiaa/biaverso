@@ -9,8 +9,10 @@ import {
   hasCostData,
   marginTone,
   totalCostAt,
+  type ColorOption,
   type CostItemInput,
 } from "@/lib/produtos";
+import { ColorDot } from "@/components/modules/produtos/ColorDot";
 
 /** Uma opção do seletor: peça de coleção ou produto do catálogo. */
 export type OrderPickOption = {
@@ -25,6 +27,8 @@ export type OrderPickOption = {
   collectionProductId: string | null;
   /** Da coleção escolhida no pedido — essas aparecem primeiro. */
   collectionId: string | null;
+  /** As cores do produto base, na ordem do cadastro. */
+  colors: ColorOption[];
 };
 
 export type OrderItemDraft = {
@@ -44,6 +48,9 @@ export type OrderItemDraft = {
    */
   costItems: CostItemInput[] | null;
   extraCost: number;
+  /** A cor escolhida. Nula = produto sem cores, ou cor ainda a definir. */
+  colorName: string | null;
+  colorHex: string | null;
 };
 
 let counter = 0;
@@ -60,6 +67,8 @@ export function emptyItemDraft(): OrderItemDraft {
     collectionProductId: null,
     costItems: null,
     extraCost: 0,
+    colorName: null,
+    colorHex: null,
   };
 }
 
@@ -74,6 +83,9 @@ export function draftFromOption(option: OrderPickOption): OrderItemDraft {
     collectionProductId: option.collectionProductId,
     costItems: option.costItems,
     extraCost: option.extraCost,
+    // Produto de uma cor só não tem o que perguntar.
+    colorName: option.colors.length === 1 ? option.colors[0].name : null,
+    colorHex: option.colors.length === 1 ? option.colors[0].hex : null,
   };
 }
 
@@ -85,6 +97,8 @@ export function draftFromSaved(item: {
   unitCost: number;
   productId: string | null;
   collectionProductId: string | null;
+  colorName: string | null;
+  colorHex: string | null;
 }): OrderItemDraft {
   return {
     key: item.id,
@@ -96,7 +110,29 @@ export function draftFromSaved(item: {
     collectionProductId: item.collectionProductId,
     costItems: null,
     extraCost: 0,
+    colorName: item.colorName,
+    colorHex: item.colorHex,
   };
+}
+
+/**
+ * As cores que a linha pode escolher: as do produto hoje, mais a que já está
+ * gravada se ela saiu do produto depois — um pedido antigo não perde a cor.
+ */
+export function colorsForDraft(draft: OrderItemDraft, options: OrderPickOption[]) {
+  const colors = draft.productId
+    ? (options.find((o) => o.productId === draft.productId)?.colors ?? [])
+    : [];
+  const saved = draft.colorName?.trim().toLowerCase();
+  if (saved && !colors.some((c) => c.name.trim().toLowerCase() === saved)) {
+    return [...colors, { name: draft.colorName!, hex: draft.colorHex ?? "#cccccc" }];
+  }
+  return colors;
+}
+
+/** Linha de um produto com cores e nenhuma escolhida. */
+export function needsColor(draft: OrderItemDraft, options: OrderPickOption[]) {
+  return !draft.colorName && colorsForDraft(draft, options).length > 0;
 }
 
 /** Preço, custo e quantidade já resolvidos de uma linha. */
@@ -255,6 +291,21 @@ export function OrderItemsEditor({
     setDrafts(drafts.map((d) => (d.key === key ? { ...d, ...changes } : d)));
   }
 
+  // "+ outra cor": a mesma peça numa linha nova logo abaixo, sem cor ainda —
+  // 2 brancas e 1 rosa são duas linhas, cada uma com sua quantidade.
+  function addAnotherColor(draft: OrderItemDraft) {
+    const index = drafts.findIndex((d) => d.key === draft.key);
+    const copy: OrderItemDraft = {
+      ...draft,
+      key: nextKey(),
+      quantity: "1",
+      colorName: null,
+      colorHex: null,
+    };
+    setDrafts([...drafts.slice(0, index + 1), copy, ...drafts.slice(index + 1)]);
+  }
+
+  const missingColor = drafts.filter((d) => needsColor(d, options)).length;
   const totals = draftTotals(drafts, hourlyRate);
   const profit = totals.total - totals.cost;
   const margin = totals.total > 0 ? (profit / totals.total) * 100 : null;
@@ -298,13 +349,18 @@ export function OrderItemsEditor({
             const lineMargin =
               known && unitPrice > 0 ? ((unitPrice - unitCost) / unitPrice) * 100 : null;
 
+            const colors = colorsForDraft(draft, options);
+
             return (
-              <li key={draft.key} className="flex flex-wrap items-center gap-1.5">
+              <li key={draft.key} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   placeholder="Item"
                   value={draft.name}
                   onChange={(e) => patch(draft.key, { name: e.target.value })}
-                  className={`${field} min-w-0 flex-1`}
+                  // Largura mínima: no modal estreito o nome era espremido até
+                  // sumir, porque quantidade e preço ocupavam a linha inteira.
+                  className={`${field} min-w-44 flex-1`}
                 />
                 <input
                   type="number"
@@ -363,10 +419,66 @@ export function OrderItemsEditor({
                 >
                   <Trash2 size={15} />
                 </IconButton>
+              </div>
+              {colors.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1 pl-1">
+                  {colors.map((color) => {
+                    const selected =
+                      draft.colorName?.trim().toLowerCase() === color.name.trim().toLowerCase();
+                    return (
+                      <button
+                        key={color.name}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          patch(
+                            draft.key,
+                            selected
+                              ? { colorName: null, colorHex: null }
+                              : { colorName: color.name, colorHex: color.hex },
+                          )
+                        }
+                        className={cn(
+                          "flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs transition-colors",
+                          selected
+                            ? "border-accent bg-accent/10 font-medium text-text-primary"
+                            : "border-border text-text-secondary hover:bg-hover",
+                        )}
+                      >
+                        <ColorDot hex={color.hex} size={10} />
+                        {color.name}
+                      </button>
+                    );
+                  })}
+                  {!draft.colorName && (
+                    <span className="rounded-full bg-warning-soft-bg px-2 py-0.5 text-xs font-medium text-warning-soft-text">
+                      Cor a definir
+                    </span>
+                  )}
+                  {colors.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => addAnotherColor(draft)}
+                      className="px-1.5 text-xs text-text-secondary hover:text-accent-ink"
+                    >
+                      + outra cor
+                    </button>
+                  )}
+                </div>
+              )}
               </li>
             );
           })}
         </ul>
+      )}
+
+      {missingColor > 0 && (
+        <p className="text-xs text-warning">
+          {missingColor === 1
+            ? "1 item está com a cor a definir."
+            : `${missingColor} itens estão com a cor a definir.`}{" "}
+          Dá para salvar assim e escolher depois.
+        </p>
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-hover px-3 py-2 text-sm">

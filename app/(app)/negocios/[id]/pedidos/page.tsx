@@ -11,6 +11,12 @@ import { getUserSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
+// Só o que o pedido precisa da cor: nome e bolinha. A foto fica na página do produto.
+const colorsQuery = {
+  select: { name: true, hex: true },
+  orderBy: { order: "asc" as const },
+};
+
 export default async function BusinessOrdersPage({
   params,
 }: {
@@ -49,7 +55,7 @@ export default async function BusinessOrdersPage({
       orderBy: [{ order: "asc" }, { createdAt: "asc" }],
       include: {
         collection: { select: { id: true, name: true } },
-        product: { include: { costItems: costItemsQuery } },
+        product: { include: { costItems: costItemsQuery, colors: colorsQuery } },
       },
     }),
     prisma.product.findMany({
@@ -58,7 +64,7 @@ export default async function BusinessOrdersPage({
         OR: [{ businessId: id }, { businessId: null }],
       },
       orderBy: [{ category: "asc" }, { name: "asc" }],
-      include: { costItems: costItemsQuery },
+      include: { costItems: costItemsQuery, colors: colorsQuery },
     }),
     getUserSettings(),
   ]);
@@ -74,6 +80,7 @@ export default async function BusinessOrdersPage({
       productId: piece.productId,
       collectionProductId: piece.id,
       collectionId: piece.collection.id,
+      colors: piece.product.colors,
     })),
     ...catalog.map((product) => ({
       key: `product-${product.id}`,
@@ -85,6 +92,7 @@ export default async function BusinessOrdersPage({
       productId: product.id,
       collectionProductId: null,
       collectionId: null,
+      colors: product.colors,
     })),
   ];
 
@@ -104,6 +112,8 @@ export default async function BusinessOrdersPage({
         unitCost: item.unitCost,
         productId: item.productId,
         collectionProductId: item.collectionProductId,
+        colorName: item.colorName,
+        colorHex: item.colorHex,
       })),
       totalAmount: order.totalAmount,
       totalCost: order.totalCost,

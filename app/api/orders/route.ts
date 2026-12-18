@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { parseBody, parseQuery, route } from "@/lib/api";
 import { orderCreateSchema, orderListQuerySchema } from "@/lib/schemas";
 import { resolveOrderCompletedAt } from "@/lib/loja";
-import { orderTotals } from "@/lib/orders";
+import { orderTotals, toCreateData } from "@/lib/orders";
 
 export const GET = route(async (request: Request) => {
   const q = parseQuery(request, orderListQuerySchema);
@@ -32,14 +32,7 @@ export const POST = route(async (request: Request) => {
       completedAt: resolveOrderCompletedAt(data.status, completedAt, null),
       // Total e custo saem da soma das linhas — nunca de um campo digitado.
       ...orderTotals(items),
-      items: {
-        create: items.map((item) => ({
-          ...item,
-          notes: item.notes ?? null,
-          productId: item.productId ?? null,
-          collectionProductId: item.collectionProductId ?? null,
-        })),
-      },
+      items: { create: items.map(toCreateData) },
     },
     include: { items: true },
   });

@@ -34,6 +34,8 @@ export type OrderItemRecord = {
   unitCost: number;
   productId: string | null;
   collectionProductId: string | null;
+  colorName: string | null;
+  colorHex: string | null;
 };
 
 export type OrderRecord = {
@@ -148,6 +150,8 @@ export function OrderModal({
             unitCost,
             productId: draft.productId,
             collectionProductId: draft.collectionProductId,
+            colorName: draft.colorName,
+            colorHex: draft.colorHex,
           };
         }),
     };

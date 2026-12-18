@@ -15,7 +15,7 @@ export const POST = route(async (_request: Request, { params }: Params) => {
 
   const source = await prisma.product.findUnique({
     where: { id },
-    include: { costItems: costItemsQuery },
+    include: { costItems: costItemsQuery, colors: { orderBy: { order: "asc" } } },
   });
   if (!source) throw new ApiError(404, "Produto não encontrado.");
 
@@ -37,6 +37,14 @@ export const POST = route(async (_request: Request, { params }: Params) => {
           amount: item.amount,
           order: item.order,
           materialId: item.materialId,
+        })),
+      },
+      colors: {
+        create: source.colors.map((color) => ({
+          name: color.name,
+          hex: color.hex,
+          imageUrl: color.imageUrl,
+          order: color.order,
         })),
       },
     },

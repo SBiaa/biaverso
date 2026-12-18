@@ -178,3 +178,42 @@ export function formatMinutes(minutes: number) {
   if (!hours) return `${rest}min`;
   return rest ? `${hours}h${String(rest).padStart(2, "0")}` : `${hours}h`;
 }
+
+// ------------------------------------------------------------------ cores
+
+/** Uma cor do produto como as telas de pedido precisam: só nome e código. */
+export type ColorOption = { name: string; hex: string };
+
+/** As cores de partida do "+ Cor". Dá para trocar o nome e o tom depois. */
+export const COLOR_PRESETS: ColorOption[] = [
+  { name: "Branca", hex: "#ffffff" },
+  { name: "Preta", hex: "#27272a" },
+  { name: "Cinza", hex: "#a1a1aa" },
+  { name: "Bege", hex: "#e7d8c3" },
+  { name: "Rosa", hex: "#f9c5d1" },
+  { name: "Vermelha", hex: "#dc2626" },
+  { name: "Laranja", hex: "#fdba74" },
+  { name: "Amarela", hex: "#fde68a" },
+  { name: "Verde", hex: "#86c5a4" },
+  { name: "Azul", hex: "#a5c8f0" },
+  { name: "Azul-marinho", hex: "#1e3a5f" },
+  { name: "Lilás", hex: "#c4b5fd" },
+];
+
+/**
+ * Soma quantidades por cor, na ordem em que cada cor aparece pela primeira vez.
+ * Item sem cor vira o grupo `null` — "cor a definir" ou produto sem cores,
+ * conforme a tela.
+ */
+export function sumByColor(
+  items: { quantity: number; colorName: string | null; colorHex: string | null }[],
+) {
+  const groups = new Map<string | null, { name: string | null; hex: string | null; quantity: number }>();
+  for (const item of items) {
+    const key = item.colorName ? item.colorName.trim().toLowerCase() : null;
+    const group = groups.get(key) ?? { name: item.colorName, hex: item.colorHex, quantity: 0 };
+    group.quantity += item.quantity;
+    groups.set(key, group);
+  }
+  return [...groups.values()];
+}

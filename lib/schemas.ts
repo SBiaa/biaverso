@@ -757,6 +757,13 @@ export const orderItemSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(9999),
   unitPrice: money,
   unitCost: money.default(0),
+  // A cor escolhida, copiada do produto como o nome: um retrato do dia.
+  colorName: optionalText,
+  colorHex: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, "cor inválida")
+    .nullish()
+    .transform((v) => v || null),
   notes: optionalText,
   productId: optionalId,
   collectionProductId: optionalId,
@@ -859,6 +866,14 @@ export const productCreateSchema = z.object({
   businessId: optionalId,
 });
 export const productPatchSchema = productCreateSchema.partial();
+
+// Uma cor do produto. O código vai no formato do <input type="color">.
+export const productColorCreateSchema = z.object({
+  name: text,
+  hex: z.string().regex(/^#[0-9a-fA-F]{6}$/, "cor inválida"),
+  imageUrl,
+});
+export const productColorPatchSchema = productColorCreateSchema.partial();
 
 export const productListQuerySchema = z.object({
   businessId: filter(id),
