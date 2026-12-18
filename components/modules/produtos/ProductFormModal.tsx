@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Camera, ImageIcon } from "lucide-react";
 
 import { Button, ErrorNote, Modal, notify } from "@/components/ui";
 import { api, errorMessage } from "@/lib/client-api";
+import { resizeProductPhoto } from "@/lib/client-photo";
 
 export type ProductFormValues = {
   id: string;
@@ -72,6 +74,19 @@ export function ProductFormModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState(product ? formFrom(product) : emptyForm());
+  const fileInput = useRef<HTMLInputElement>(null);
+  // Foto enviada pelo app fica no banco como data URL; link de fora é https.
+  const uploaded = form.imageUrl.startsWith("data:");
+
+  async function pickPhoto(file: File | undefined) {
+    if (!file) return;
+    try {
+      update("imageUrl", await resizeProductPhoto(file));
+      setError(null);
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+  }
 
   function update<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -201,12 +216,55 @@ export function ProductFormModal({
         rows={2}
         className={field}
       />
-      <input
-        placeholder="Link da imagem (https://...)"
-        value={form.imageUrl}
-        onChange={(e) => update("imageUrl", e.target.value)}
-        className={field}
-      />
+      <div className="flex items-center gap-3">
+        {form.imageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={form.imageUrl}
+            alt=""
+            className="h-16 w-16 shrink-0 rounded-md border border-border object-cover"
+          />
+        ) : (
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-md border border-dashed border-border text-text-secondary">
+            <ImageIcon size={20} />
+          </div>
+        )}
+        <input
+          ref={fileInput}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={(e) => {
+            void pickPhoto(e.target.files?.[0]);
+            e.target.value = "";
+          }}
+        />
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex items-center gap-3">
+            <Button variant="secondary" onClick={() => fileInput.current?.click()}>
+              <Camera size={14} />
+              {form.imageUrl ? "Trocar foto" : "Adicionar foto"}
+            </Button>
+            {form.imageUrl && (
+              <button
+                type="button"
+                onClick={() => update("imageUrl", "")}
+                className="text-xs text-text-secondary underline-offset-2 hover:underline"
+              >
+                Remover
+              </button>
+            )}
+          </div>
+          {!uploaded && (
+            <input
+              placeholder="ou cole o link da imagem (https://...)"
+              value={form.imageUrl}
+              onChange={(e) => update("imageUrl", e.target.value)}
+              className={field}
+            />
+          )}
+        </div>
+      </div>
       <textarea
         placeholder="Notas — fornecedor, tempo de entrega, cuidados"
         value={form.notes}

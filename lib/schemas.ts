@@ -810,12 +810,22 @@ export const collectionListQuerySchema = z.object({
   status: filter(z.enum(E.CollectionStatus)),
 });
 
-// Só http(s): um "javascript:" aqui viraria src executável no card do produto.
+// Só http(s) ou foto enviada pelo app (JPEG/PNG/WebP em base64): um
+// "javascript:" aqui viraria src executável no card do produto.
+const uploadedPhoto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 const imageUrl = z
-  .union([z.url(), z.literal("")])
+  .union([
+    z.url(),
+    // ~1,5 MB de texto: folgado para a foto de 400px que o app gera.
+    z.string().max(1_500_000).regex(uploadedPhoto, "foto inválida"),
+    z.literal(""),
+  ])
   .nullish()
   .transform((v) => v || null)
-  .refine((v) => !v || /^https?:\/\//i.test(v), "o link precisa começar com http:// ou https://");
+  .refine(
+    (v) => !v || /^https?:\/\//i.test(v) || uploadedPhoto.test(v),
+    "o link precisa começar com http:// ou https://",
+  );
 
 /** Margem em %: acima de 99 o preço sugerido explode, abaixo de 0 é prejuízo. */
 const marginPercent = z.coerce.number().min(0).max(99);

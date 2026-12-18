@@ -7,6 +7,18 @@ const SIZE = 256;
  * JPEG. Fica em ~15–30 KB, pequeno o bastante pra morar numa coluna do banco.
  */
 export async function resizeClientPhoto(file: File): Promise<string> {
+  return resizeSquare(file, SIZE);
+}
+
+/**
+ * Foto do produto: mesmo recorte quadrado, um pouco maior (400px, ~30–50 KB)
+ * para continuar nítida se um dia aparecer grande na tela do produto.
+ */
+export async function resizeProductPhoto(file: File): Promise<string> {
+  return resizeSquare(file, 400);
+}
+
+async function resizeSquare(file: File, size: number): Promise<string> {
   if (!file.type.startsWith("image/")) throw new Error("Escolha um arquivo de imagem.");
 
   let bitmap: ImageBitmap;
@@ -18,8 +30,8 @@ export async function resizeClientPhoto(file: File): Promise<string> {
 
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
-  canvas.width = SIZE;
-  canvas.height = SIZE;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Não consegui processar a imagem.");
 
@@ -31,8 +43,8 @@ export async function resizeClientPhoto(file: File): Promise<string> {
     side,
     0,
     0,
-    SIZE,
-    SIZE,
+    size,
+    size,
   );
   bitmap.close();
   return canvas.toDataURL("image/jpeg", 0.85);
