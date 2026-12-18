@@ -173,7 +173,24 @@ function formFromPost(post: PostInitial) {
  * mostrado somente-leitura — título e legenda já ficam editáveis nos campos
  * de cima (é onde `gancho`/`copy` caem). Some inteiro pra post criado à mão.
  */
-function ImportedContentDetails({ post }: { post: PostInitial }) {
+export function ImportedContentDetails({
+  post,
+  heading = "Conteúdo importado",
+}: {
+  post: Pick<
+    PostRecord,
+    | "pilar"
+    | "objective"
+    | "hook"
+    | "cta"
+    | "hashtags"
+    | "slides"
+    | "script"
+    | "visualBrief"
+    | "storySupport"
+  >;
+  heading?: string;
+}) {
   const hasHashtags = (post.hashtags?.length ?? 0) > 0;
   const slides = Array.isArray(post.slides) ? (post.slides as Slide[]) : [];
   const roteiro = Array.isArray(post.script) ? (post.script as RoteiroItem[]) : [];
@@ -198,7 +215,7 @@ function ImportedContentDetails({ post }: { post: PostInitial }) {
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border bg-hover/40 p-3 text-sm">
       <p className="text-xs font-semibold uppercase tracking-wide text-text-secondary">
-        Conteúdo importado
+        {heading}
       </p>
 
       {(post.pilar || post.objective) && (

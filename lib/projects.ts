@@ -251,6 +251,12 @@ export async function getProjectsCalendarItems(
         date: toDateInputValue(p.endDate!),
         finishedOn: null,
         done: false,
+        detail: {
+          description: p.description,
+          clientName: p.isInternal ? null : p.clientName,
+          startDate: p.startDate ? p.startDate.slice(0, 10) : null,
+          itemsDone: p.totalItems ? { done: p.doneItems, total: p.totalItems } : undefined,
+        },
         context: contextOf(p.id),
       })),
   ];

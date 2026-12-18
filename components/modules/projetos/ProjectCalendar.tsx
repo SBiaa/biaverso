@@ -60,6 +60,10 @@ export type ProjectItem = {
     description?: string | null;
     notes?: string | null;
     estimateMinutes?: number | null;
+    /** Só no fim de projeto: cliente, início e quanto já saiu. */
+    clientName?: string | null;
+    startDate?: string | null;
+    itemsDone?: { done: number; total: number };
   };
   /** Só no calendário geral: de qual projeto/negócio o item é. */
   context?: { projectName: string; businessName: string; color: string; href: string };
